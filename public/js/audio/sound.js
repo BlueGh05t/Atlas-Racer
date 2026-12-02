@@ -47,16 +47,40 @@ export function createSound(settings) {
   }
 
   // ---------- continuous sounds: engine + grass rumble ----------
+  // Deep engine: low sawtooth + square, a sub-bass sine an octave below,
+  // a "chug" pulse (amplitude wobble at the cylinder firing rate),
+  // light distortion for grit, and a resonant low-pass for growl.
+  function distortionCurve(amount) {
+    const n = 1024, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / n) * 2 - 1; c[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x)); }
+    return c;
+  }
   function startLoops() {
     if (!ctx || engine) return;
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 900;
-    const gain = ctx.createGain(); gain.gain.value = 0;
     const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
     const o2 = ctx.createOscillator(); o2.type = 'square';
-    const g2 = ctx.createGain(); g2.gain.value = 0.4;
-    o1.connect(filter); o2.connect(g2); g2.connect(filter); filter.connect(gain); gain.connect(sfxBus);
-    o1.start(); o2.start();
-    engine = { o1, o2, gain, filter };
+    const sub = ctx.createOscillator(); sub.type = 'sine';
+    const g2 = ctx.createGain(); g2.gain.value = 0.35;
+    const gSub = ctx.createGain(); gSub.gain.value = 0.9;
+
+    const mix = ctx.createGain();
+    o1.connect(mix); o2.connect(g2); g2.connect(mix);
+
+    // chug: an LFO wobbling the volume
+    const chug = ctx.createGain(); chug.gain.value = 0.65;
+    const lfo = ctx.createOscillator(); lfo.type = 'triangle';
+    const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.35;
+    lfo.connect(lfoDepth); lfoDepth.connect(chug.gain);
+    mix.connect(chug);
+
+    const shaper = ctx.createWaveShaper(); shaper.curve = distortionCurve(4); shaper.oversample = '2x';
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 300; filter.Q.value = 5;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    chug.connect(shaper); shaper.connect(filter); filter.connect(gain);
+    sub.connect(gSub); gSub.connect(gain);
+    gain.connect(sfxBus);
+    for (const o of [o1, o2, sub, lfo]) o.start();
+    engine = { o1, o2, sub, lfo, gain, filter, nodes: [o1, o2, sub, lfo] };
 
     const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.8;
@@ -68,18 +92,22 @@ export function createSound(settings) {
 
   function stopLoops() {
     if (!engine) return;
-    for (const n of [engine.o1, engine.o2, grass.src]) { try { n.stop(); } catch {} }
+    for (const n of [...engine.nodes, grass.src]) { try { n.stop(); } catch {} }
     engine = grass = null;
   }
 
-  // Called every frame while racing. speedFrac 0..1.
-  function updateKart(speedFrac, onGrass) {
+  // Called every frame while racing. speedFrac 0..1, throttle 0..1 (GO = 1).
+  function updateKart(speedFrac, onGrass, throttle = 0) {
     if (!engine) return;
     const t = ctx.currentTime, f = Math.max(0, Math.min(1.2, Math.abs(speedFrac)));
-    engine.o1.frequency.setTargetAtTime(55 + f * 125, t, 0.08);
-    engine.o2.frequency.setTargetAtTime(110 + f * 250 + 3, t, 0.08);
-    engine.filter.frequency.setTargetAtTime(500 + f * 1400, t, 0.1);
-    engine.gain.gain.setTargetAtTime(0.045 + f * 0.05, t, 0.1);
+    const roar = throttle >= 1 ? 1 : 0;
+    const base = 36 + f * 62 + roar * 6;                   // ~36 Hz idle .. ~100 Hz flat out
+    engine.o1.frequency.setTargetAtTime(base, t, 0.12);
+    engine.o2.frequency.setTargetAtTime(base * 1.5 + 1.5, t, 0.12);   // a fifth above: fuller
+    engine.sub.frequency.setTargetAtTime(base / 2, t, 0.12);
+    engine.lfo.frequency.setTargetAtTime(base / 4, t, 0.12);          // chug rate follows revs
+    engine.filter.frequency.setTargetAtTime(260 + f * 700 + roar * 500, t, 0.15);
+    engine.gain.gain.setTargetAtTime(0.07 + f * 0.06 + roar * 0.05, t, 0.15);
     grass.gain.gain.setTargetAtTime(onGrass ? 0.12 * f : 0, t, 0.05);
   }
 

@@ -124,6 +124,7 @@ function frame(now) {
       const input = race.done ? { steer: 0, gas: 0, brake: 1 } : controls.read();
       const lapBefore = me.lap, wallBefore = me.hitWall > 0;
       stepKart(me, input, track, STEP);
+      race.throttle = input.gas;
       if (me.hitWall > 0 && !wallBefore) sound.bump();
       if (me.lap > lapBefore && me.lap < track.laps) sound.lap();
       if (!race.done) race.time += STEP;
@@ -136,7 +137,7 @@ function frame(now) {
       }
     }
     const me = race.karts[0];
-    sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass);
+    sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass, race.throttle);
     $('#lap').textContent = `Lap ${Math.min(me.lap + 1, track.laps)}/${track.laps}`;
     $('#time').textContent = fmt(race.time);
     renderer.draw(race);
