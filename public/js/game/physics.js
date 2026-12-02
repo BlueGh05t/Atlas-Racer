@@ -113,3 +113,22 @@ function updateLaps(k, track, progress) {
   k.lastProgress = progress;
   k.progress = progress;
 }
+
+// Gentle kart-to-kart bump. Each device only moves its own kart (`k`) away
+// from the other one, so it stays fair even with network lag.
+export const BUMP_RADIUS = 52;   // two karts closer than this are touching
+export function bumpKart(k, other, dt) {
+  const dx = k.x - other.x, dy = k.y - other.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist >= BUMP_RADIUS) return false;
+  // Exactly on top of each other: push sideways from our heading.
+  const nx = dist > 0.01 ? dx / dist : -Math.sin(k.angle);
+  const ny = dist > 0.01 ? dy / dist : Math.cos(k.angle);
+  const overlap = BUMP_RADIUS - dist;
+  const push = Math.min(overlap, overlap * 0.35 + 1);   // eased push over a few frames, not a teleport
+  k.x += nx * push; k.y += ny * push;
+  // Driving into the other kart costs a little speed.
+  const into = -(Math.cos(k.angle) * nx + Math.sin(k.angle) * ny);
+  if (into > 0.2 && k.speed > 0) k.speed *= 1 - 4 * into * dt;
+  return true;
+}

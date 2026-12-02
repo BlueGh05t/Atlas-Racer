@@ -30,21 +30,32 @@ Built in small, playable steps. Each session should end with a playable, committ
       character voice reactions (synth "Wheee!", "Oof!", "Yay!", meows for cats, per-character
       pitch); tire roll + squeal on turns; engine pushed to the background. All levels are in
       the `MIX` table at the top of `sound.js`.
-- [ ] **Step 2 — Online:** room codes, two players see each other race (WebSocket on server.js),
-      deploy to Render.
+- [x] **Step 2 — Online:** "Play online 🌐" → *Create a race* gives a 4-letter code (no I/O);
+      the other device types it in (or opens a shared `/?room=CODE` link). Lobby shows both racers
+      with their own character + difficulty; the host taps Start → both get 3-2-1-GO together.
+      Each device runs its own kart's physics and sends position 20×/s over a WebSocket (`/ws`,
+      `ws` package in `server.js`, which only matches players and relays). The other kart is
+      smoothed ~110 ms behind (`public/js/net/online.js`). Gentle bumps: each device pushes only
+      its own kart away (`bumpKart` in `physics.js`). Toasts for "X left the race" / lost
+      connection; ☰ or "Race again" returns to the lobby. Finish screen shows the other's time.
+      Tested with two emulated devices (iPad + iPhone) in Chromium; still to confirm on real
+      Safari on Render. Not yet: reconnect after the iPad sleeps (you rejoin with a new code).
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,
       catch-up boost for whoever is behind.
 - [ ] Later ideas: items, drift + boost pads, more tracks, sounds/music, AI racers,
       daughter's drawings as characters, 3D view.
 
 ## Layout
-- `server.js` — tiny Node web server (no dependencies).
+- `server.js` — tiny Node web server + multiplayer rooms (only dependency: `ws`).
 - `public/js/game/` — track geometry, physics, characters (pure logic, tested in `test/`).
 - `public/js/render/render3d.js` — 3D world + chase camera. `figures.js` — kart/character models.
 - `public/js/render/minimap.js` — mini-map. `render2d.js` — old top-down view (`?view=2d`).
 - `public/js/input/controls.js` — on-screen buttons + keyboard.
+- `public/js/net/online.js` — WebSocket client + smoothing of the other player's kart.
 - `public/js/main.js` — menu, game loop (fixed 60 Hz physics).
 
 ## Dev
 - `npm start` then open http://localhost:3000 (arrow keys / WASD work on a computer).
-- `npm test` — physics tests (robot driver laps the track on every difficulty).
+- `npm test` — physics tests (robot driver laps the track on every difficulty) + online tests
+  (rooms/relay through the real server, bumps, smoothing).
+- Online on one computer: open http://localhost:3000 in two windows, create in one, join in the other.

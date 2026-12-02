@@ -49,7 +49,36 @@
         <button data-value="hard">😤 Hard</button>
       </div>
       <label class="toggle"><input type="checkbox" id="autogas"> Auto-gas (it drives for you, hold GO to go faster)</label>
-      <button id="start" class="big">Race! 🏁</button>
+      <div class="row">
+        <button id="start" class="big">Race! 🏁</button>
+        <button id="go-online" class="big alt">Play online 🌐</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="online" class="screen" hidden>
+    <div class="panel small">
+      <div id="online-choose">
+        <h1>Play online</h1>
+        <p class="hint">Race someone in another house!</p>
+        <button id="create" class="big">Create a race</button>
+        <h2>or join with a code</h2>
+        <div class="join">
+          <input id="code" type="text" maxlength="4" placeholder="ABCD"
+                 autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+          <button id="join" class="big">Join</button>
+        </div>
+      </div>
+      <div id="lobby" hidden>
+        <h2>Race code</h2>
+        <div id="room-code">----</div>
+        <button id="share" hidden>Send the code 📨</button>
+        <div id="lobby-players"></div>
+        <button id="lobby-start" class="big" hidden>Start! 🏁</button>
+        <p id="lobby-wait" class="hint"></p>
+      </div>
+      <p id="online-msg" class="msg" hidden></p>
+      <button id="online-back">Back</button>
     </div>
   </div>
 
@@ -57,10 +86,14 @@
     <div class="panel small">
       <h1>Finished! 🎉</h1>
       <p class="result">Your time: <b id="finish-time"></b></p>
+      <p class="result" id="finish-other" hidden></p>
       <button id="again" class="big">Race again</button>
       <button id="tomenu">Menu</button>
     </div>
   </div>
+
+  <div id="countdown" hidden></div>
+  <div id="toast" hidden></div>
 
   <div id="rotate">Turn your device sideways for the best view ↻</div>
 
