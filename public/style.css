@@ -23,12 +23,16 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
   border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 20px;
 }
 #pause { width: 46px; height: 46px; padding: 0; }
-#time { margin-left: auto; font-variant-numeric: tabular-nums; }
+#time { font-variant-numeric: tabular-nums; }
+#minimap {
+  margin-left: auto; width: 150px; height: 150px; align-self: flex-start;
+  background: rgba(20, 14, 60, 0.55); border: 2px solid rgba(255,255,255,0.3); border-radius: 18px;
+}
 
 /* ---------- touch controls ---------- */
 #controls {
   position: fixed; left: 0; right: 0; bottom: 0;
-  padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 0 max(20px, env(safe-area-inset-right)) calc(max(16px, env(safe-area-inset-bottom)) + 18px) max(20px, env(safe-area-inset-left));
   display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
 }
 .side { display: flex; gap: 14px; align-items: flex-end; pointer-events: auto; }
@@ -42,7 +46,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #controls button.pressed { transform: scale(0.92); background: rgba(255,255,255,0.45); }
 #controls .gas { width: 112px; height: 112px; background: rgba(60, 220, 120, 0.55); }
 #controls .brake { width: 76px; height: 76px; font-size: 17px; background: rgba(255, 80, 90, 0.45); }
-body.autogas #controls .gas { display: none; }
 
 /* ---------- menu screens ---------- */
 .screen {
@@ -65,9 +68,10 @@ h2 { font-size: 18px; margin: 18px 0 8px; opacity: 0.85; text-transform: upperca
   touch-action: pan-y;
 }
 .char .icon {
-  font-size: 34px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--kart); box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2);
+  font-size: 34px; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--kart); box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2); overflow: hidden;
 }
+.char .icon img { width: 100%; height: 100%; object-fit: cover; }
 .char .name { font-weight: 800; font-size: 17px; }
 .char .blurb { font-size: 11px; opacity: 0.7; line-height: 1.2; }
 .char.selected { border-color: #ffe14f; background: rgba(255,225,79,0.18); }
@@ -105,7 +109,8 @@ button.big {
   h2 { font-size: 13px; margin: 8px 0 6px; }
   #characters { grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .char { padding: 6px 2px; }
-  .char .icon { width: 44px; height: 44px; font-size: 26px; }
+  .char .icon { width: 50px; height: 50px; font-size: 26px; }
+  #minimap { width: 110px; height: 110px; }
   .char .name { font-size: 14px; }
   .char .blurb { display: none; }
   .segmented button { padding: 7px 12px; font-size: 15px; }

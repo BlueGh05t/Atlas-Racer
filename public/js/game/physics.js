@@ -45,12 +45,21 @@ export function stepKart(k, input, track, dt) {
   k.onGrass = off > edge;
 
   // --- speed ---
+  // gas is 0..1: auto-gas cruises at part throttle, GO is full throttle.
   const top = d.maxSpeed * (k.onGrass ? d.grassSpeed : 1);
-  if (input.gas > 0) k.speed += d.accel * input.gas * dt;
-  if (input.brake > 0) k.speed -= d.accel * 1.4 * input.brake * dt;
-  k.speed -= k.speed * (input.gas > 0 ? 0.3 : 1.1) * dt;      // rolling friction
-  if (k.speed > top) k.speed = Math.max(top, k.speed - d.accel * 2 * dt); // ease down on grass
-  if (k.speed < -top * 0.35) k.speed = -top * 0.35;           // gentle reverse
+  const target = top * input.gas;
+  if (input.brake > 0) {
+    // Strong brake; only after being stopped for a moment does it slowly reverse.
+    if (k.speed > 5) { k.speed = Math.max(0, k.speed - d.accel * 2.4 * dt); k.stoppedFor = 0; }
+    else if ((k.stoppedFor = (k.stoppedFor || 0) + dt) > 0.6) k.speed = Math.max(-top * 0.35, k.speed - d.accel * 0.6 * dt);
+    else k.speed = Math.max(0, k.speed);
+  } else if (input.gas > 0 && k.speed < target) {
+    k.speed = Math.min(target, k.speed + d.accel * (k.speed < 0 ? 2 : 1) * dt);
+  } else {
+    k.speed -= k.speed * 0.9 * dt;                                                   // coast
+    if (k.speed > top) k.speed = Math.max(top, k.speed - d.accel * 2 * dt);          // ease down on grass
+  }
+  k.steerVis = input.steer;
 
   // --- steering (needs some speed to turn, like a real kart) ---
   const grip = Math.min(1, Math.abs(k.speed) / 160) * Math.sign(k.speed);

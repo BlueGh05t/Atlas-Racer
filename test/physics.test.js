@@ -46,3 +46,20 @@ test('driving backwards over the line does not count a lap', () => {
   for (let i = 0; i < 60 * 20; i++) stepKart(k, { steer: 0, gas: 1, brake: 0 }, track, DT);
   assert.equal(k.lap, 0);
 });
+
+test('STOP brings the kart to a halt without instantly reversing', () => {
+  const k = createKart({ id: 't', character: 'sora', difficulty: 'easy', ...gridSlot(track, 0) });
+  for (let i = 0; i < 120; i++) stepKart(k, { steer: 0, gas: 1, brake: 0 }, track, DT);
+  assert.ok(k.speed > 300);
+  for (let i = 0; i < 30; i++) stepKart(k, { steer: 0, gas: 0, brake: 1 }, track, DT);   // half a second
+  assert.equal(k.speed, 0);
+});
+
+test('auto-gas cruises slower than holding GO', () => {
+  const run = (gas) => {
+    const k = createKart({ id: 't', character: 'sora', difficulty: 'easy', ...gridSlot(track, 0) });
+    for (let i = 0; i < 120; i++) stepKart(k, { steer: 0, gas, brake: 0 }, track, DT);
+    return k.speed;
+  };
+  assert.ok(run(0.7) < run(1) * 0.8);
+});

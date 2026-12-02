@@ -5,9 +5,10 @@ Built in small, playable steps. Each session should end with a playable, committ
 
 ## Decisions
 - **Web game** (Safari, "Add to Home Screen"), plain HTML/JS, no build step.
-- **2D top-down now, 3D behind-the-kart later.** Game logic (`public/js/game/`) never draws;
-  drawing lives only in `public/js/render/`. A 3D view = a new renderer with the same
-  `createRenderer(canvas) -> { draw(state) }` shape. Tracks are data (centerline + width).
+- **3D behind-the-kart view** (three.js, vendored in `public/vendor/`, no CDN). Game logic
+  (`public/js/game/`) never draws; drawing lives only in `public/js/render/`. The old top-down
+  view still works via `?view=2d` (and is the automatic fallback if 3D fails).
+  Tracks are data (centerline + width).
 - **Hosting:** GitHub (code) + Render.com free **Web Service** (`npm start`) serving the game
   and, from step 2, the multiplayer connection. Free tier sleeps when idle (~30–60s wake-up).
 - **Kid-friendly:** difficulty is chosen *per player* (Easy/Normal/Hard), auto-gas option,
@@ -18,6 +19,10 @@ Built in small, playable steps. Each session should end with a playable, committ
 
 ## Milestones
 - [x] **Step 1 — Drive:** one kart, one track (Sunny Loop), touch buttons, laps, timer, menu.
+- [x] **Step 1b — 3D + polish:** 3D chase camera, 3D character models (`render/figures.js`)
+      with menu portraits, mini-map (`render/minimap.js`), touch controls rewritten with iOS
+      touch events, GO always visible (auto-gas cruises at 70%, GO = full speed), STOP brakes
+      to a halt before slowly reversing.
 - [ ] **Step 2 — Online:** room codes, two players see each other race (WebSocket on server.js),
       deploy to Render.
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,
@@ -28,7 +33,8 @@ Built in small, playable steps. Each session should end with a playable, committ
 ## Layout
 - `server.js` — tiny Node web server (no dependencies).
 - `public/js/game/` — track geometry, physics, characters (pure logic, tested in `test/`).
-- `public/js/render/render2d.js` — top-down drawing.
+- `public/js/render/render3d.js` — 3D world + chase camera. `figures.js` — kart/character models.
+- `public/js/render/minimap.js` — mini-map. `render2d.js` — old top-down view (`?view=2d`).
 - `public/js/input/controls.js` — on-screen buttons + keyboard.
 - `public/js/main.js` — menu, game loop (fixed 60 Hz physics).
 

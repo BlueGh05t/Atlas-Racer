@@ -3,7 +3,7 @@
 import { TRACKS, buildTrack, gridSlot } from './game/track.js';
 import { createKart, stepKart, DIFFICULTY } from './game/physics.js';
 import { CHARACTERS } from './game/characters.js';
-import { createRenderer } from './render/render2d.js';
+import { createMinimap } from './render/minimap.js';
 import { createControls } from './input/controls.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,13 +15,15 @@ const save = () => { try { localStorage.setItem('atlas-settings', JSON.stringify
 
 // ---------- menu ----------
 const charGrid = $('#characters');
+let portraits = {};
 function renderMenu() {
   charGrid.innerHTML = '';
   for (const c of CHARACTERS) {
     const b = document.createElement('button');
     b.className = 'char' + (c.id === settings.character ? ' selected' : '');
     b.style.setProperty('--kart', c.color);
-    b.innerHTML = `<span class="icon">${c.icon}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>`;
+    const face = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : c.icon;
+    b.innerHTML = `<span class="icon">${face}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>`;
     b.onclick = () => { settings.character = c.id; save(); renderMenu(); };
     charGrid.appendChild(b);
   }
@@ -34,9 +36,31 @@ function renderMenu() {
 $('#autogas').onchange = (e) => { settings.autoGas = e.target.checked; save(); };
 renderMenu();
 
+// ---------- renderer: 3D by default, 2D with ?view=2d or if 3D fails ----------
+const want2D = new URLSearchParams(location.search).get('view') === '2d';
+let renderer;
+async function loadRenderer() {
+  if (!want2D) {
+    try {
+      const [{ createRenderer }, { renderPortraits }] = await Promise.all([
+        import('./render/render3d.js'), import('./render/figures.js'),
+      ]);
+      renderer = createRenderer($('#game'));
+      portraits = renderPortraits(CHARACTERS);
+      renderMenu();
+      return;
+    } catch (err) {
+      console.warn('3D view unavailable, using 2D', err);
+    }
+  }
+  const { createRenderer } = await import('./render/render2d.js');
+  renderer = createRenderer($('#game'));
+}
+const rendererReady = loadRenderer();
+
 // ---------- game ----------
 const track = buildTrack(TRACKS.sunnyLoop);
-const renderer = createRenderer($('#game'));
+const minimap = createMinimap($('#minimap'));
 const controls = createControls($('#controls'));
 let race = null;
 
@@ -50,7 +74,7 @@ function startRace() {
     done: false,
   };
   controls.setAutoGas(settings.autoGas);
-  document.body.classList.toggle('autogas', settings.autoGas);
+  controls.reset();
   $('#menu').hidden = true;
   document.body.classList.remove('in-menu');
   $('#finish').hidden = true;
@@ -67,7 +91,7 @@ function showMenu() {
   $('#controls').hidden = true;
 }
 
-$('#start').onclick = startRace;
+$('#start').onclick = () => rendererReady.then(startRace);
 $('#pause').onclick = showMenu;
 $('#again').onclick = startRace;
 $('#tomenu').onclick = showMenu;
@@ -97,6 +121,7 @@ function frame(now) {
     $('#lap').textContent = `Lap ${Math.min(me.lap + 1, track.laps)}/${track.laps}`;
     $('#time').textContent = fmt(race.time);
     renderer.draw(race);
+    minimap.draw(race);
   } else {
     acc = 0;
   }
