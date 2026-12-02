@@ -1,0 +1,106 @@
+// Kart physics + lap tracking. Pure logic: no drawing, no DOM.
+// Runs at a fixed timestep so it behaves the same on every device
+// (important later for online play).
+
+import { locate } from './track.js';
+
+export const DIFFICULTY = {
+  easy: {
+    label: 'Easy',
+    maxSpeed: 430, accel: 420, turnRate: 2.4,
+    grassSpeed: 0.8,     // fraction of top speed allowed on grass
+    wallKeep: 0.75,      // fraction of speed kept after touching a wall
+    assist: 2.2,         // steering assist strength (turns you back toward the road)
+  },
+  normal: {
+    label: 'Normal',
+    maxSpeed: 500, accel: 450, turnRate: 2.6,
+    grassSpeed: 0.6, wallKeep: 0.55, assist: 0.8,
+  },
+  hard: {
+    label: 'Hard',
+    maxSpeed: 580, accel: 480, turnRate: 2.8,
+    grassSpeed: 0.45, wallKeep: 0.35, assist: 0,
+  },
+};
+
+export function createKart({ id, character, difficulty, x, y, angle }) {
+  return {
+    id, character, difficulty,
+    x, y, angle, speed: 0,
+    lap: 0, finished: false,
+    progress: 0, lastProgress: null, halfwayReached: false,
+    onGrass: false, hitWall: 0,
+  };
+}
+
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// input: { steer: -1..1, gas: 0..1, brake: 0..1 }
+export function stepKart(k, input, track, dt) {
+  const d = DIFFICULTY[k.difficulty] || DIFFICULTY.easy;
+  const where = locate(track, k.x, k.y);
+  const edge = track.halfWidth;
+  const off = Math.abs(where.offset);
+  k.onGrass = off > edge;
+
+  // --- speed ---
+  const top = d.maxSpeed * (k.onGrass ? d.grassSpeed : 1);
+  if (input.gas > 0) k.speed += d.accel * input.gas * dt;
+  if (input.brake > 0) k.speed -= d.accel * 1.4 * input.brake * dt;
+  k.speed -= k.speed * (input.gas > 0 ? 0.3 : 1.1) * dt;      // rolling friction
+  if (k.speed > top) k.speed = Math.max(top, k.speed - d.accel * 2 * dt); // ease down on grass
+  if (k.speed < -top * 0.35) k.speed = -top * 0.35;           // gentle reverse
+
+  // --- steering (needs some speed to turn, like a real kart) ---
+  const grip = Math.min(1, Math.abs(k.speed) / 160) * Math.sign(k.speed);
+  k.angle += input.steer * d.turnRate * grip * dt;
+
+  // --- steering assist: when drifting off the road and not steering, ease back toward it ---
+  const heading = Math.atan2(where.ty, where.tx);
+  const fwd = Math.cos(k.angle - heading) > 0;  // roughly going the right way?
+  if (d.assist > 0 && input.steer === 0 && fwd && off > edge * 0.6 && k.speed > 50) {
+    // Aim at a point a little ahead on the centerline.
+    const aimX = where.px + where.tx * 220, aimY = where.py + where.ty * 220;
+    const want = Math.atan2(aimY - k.y, aimX - k.x);
+    k.angle += wrapAngle(want - k.angle) * Math.min(1, d.assist * dt);
+  }
+  k.angle = wrapAngle(k.angle);
+
+  // --- move ---
+  k.x += Math.cos(k.angle) * k.speed * dt;
+  k.y += Math.sin(k.angle) * k.speed * dt;
+
+  // --- soft wall at the outer edge of the grass ---
+  const wall = edge + track.shoulder;
+  const after = locate(track, k.x, k.y);
+  if (Math.abs(after.offset) > wall) {
+    const side = Math.sign(after.offset);
+    const nx = -after.ty * side, ny = after.tx * side;       // outward normal
+    const push = Math.abs(after.offset) - wall + 2;
+    k.x -= nx * push; k.y -= ny * push;
+    k.speed *= d.wallKeep;
+    // Turn the kart to slide along the wall instead of sticking into it.
+    const along = Math.atan2(after.ty, after.tx) + (Math.cos(k.angle - Math.atan2(after.ty, after.tx)) > 0 ? 0 : Math.PI);
+    k.angle = wrapAngle(k.angle + wrapAngle(along - k.angle) * 0.5);
+    k.hitWall = 0.25;
+  }
+  if (k.hitWall > 0) k.hitWall -= dt;
+
+  updateLaps(k, track, after.progress);
+}
+
+function updateLaps(k, track, progress) {
+  const L = track.length;
+  if (k.lastProgress !== null) {
+    const delta = progress - k.lastProgress;
+    if (delta < -L / 2) {                 // crossed the line going forward
+      if (k.halfwayReached) { k.lap += 1; k.halfwayReached = false; }
+    } else if (delta > L / 2) {           // crossed it backwards: undo
+      k.halfwayReached = true;
+    }
+  }
+  if (progress > L * 0.45 && progress < L * 0.55) k.halfwayReached = true;
+  k.lastProgress = progress;
+  k.progress = progress;
+}

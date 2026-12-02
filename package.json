@@ -1,0 +1,12 @@
+{
+  "name": "atlas-racer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A family kart racer for iPad and iPhone.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}
