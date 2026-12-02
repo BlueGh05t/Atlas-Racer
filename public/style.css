@@ -22,7 +22,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
   background: rgba(20, 14, 60, 0.75); border: 2px solid rgba(255,255,255,0.25);
   border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 20px;
 }
-#pause { width: 46px; height: 46px; padding: 0; }
+#pause, .round { width: 46px; height: 46px; padding: 0; }
+.pill, #pause, .round { background: rgba(20, 14, 60, 0.75); border: 2px solid rgba(255,255,255,0.25); border-radius: 999px; font-size: 20px; }
+#music.off { opacity: 0.45; text-decoration: line-through; }
 #time { font-variant-numeric: tabular-nums; }
 #minimap {
   margin-left: auto; width: 150px; height: 150px; align-self: flex-start;

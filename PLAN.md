@@ -23,6 +23,9 @@ Built in small, playable steps. Each session should end with a playable, committ
       with menu portraits, mini-map (`render/minimap.js`), touch controls rewritten with iOS
       touch events, GO always visible (auto-gas cruises at 70%, GO = full speed), STOP brakes
       to a halt before slowly reversing.
+- [x] **Step 1c — Camera + sound:** raised over-the-head chase camera; all sound generated in
+      code (`public/js/audio/sound.js`, Web Audio, no files): engine hum by speed, grass rumble,
+      wall bump, lap chime, finish fanfare, original music loop. 🔊 / 🎵 toggles in the HUD.
 - [ ] **Step 2 — Online:** room codes, two players see each other race (WebSocket on server.js),
       deploy to Render.
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,

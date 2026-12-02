@@ -217,11 +217,12 @@ export function createRenderer(canvas) {
     const me = state.karts.find((k) => k.id === state.focusId) || state.karts[0];
     if (me) {
       const fx = Math.cos(me.angle), fz = Math.sin(me.angle);
-      const back = 150, up = 62;
+      // Raised "over the driver's head" view, looking down the road ahead.
+      const back = 120, up = 105;
       const wantPos = new THREE.Vector3(me.x - fx * back, up, me.y - fz * back);
-      const wantLook = new THREE.Vector3(me.x + fx * 90, 22, me.y + fz * 90);
+      const wantLook = new THREE.Vector3(me.x + fx * 210, 0, me.y + fz * 210);
       if (!camReady) { camPos.copy(wantPos); camLook.copy(wantLook); camReady = true; }
-      const t = 1 - Math.exp(-dt * 7);
+      const t = 1 - Math.exp(-dt * 9);
       camPos.lerp(wantPos, t);
       camLook.lerp(wantLook, 1 - Math.exp(-dt * 12));
       camera.position.copy(camPos);

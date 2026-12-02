@@ -4,12 +4,13 @@ import { TRACKS, buildTrack, gridSlot } from './game/track.js';
 import { createKart, stepKart, DIFFICULTY } from './game/physics.js';
 import { CHARACTERS } from './game/characters.js';
 import { createMinimap } from './render/minimap.js';
+import { createSound } from './audio/sound.js';
 import { createControls } from './input/controls.js';
 
 const $ = (s) => document.querySelector(s);
 
 // ---------- saved settings (best effort; works without storage) ----------
-const settings = { character: 'sora', difficulty: 'easy', autoGas: true };
+const settings = { character: 'sora', difficulty: 'easy', autoGas: true, sound: true, music: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('atlas-settings') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('atlas-settings', JSON.stringify(settings)); } catch {} };
 
@@ -61,6 +62,15 @@ const rendererReady = loadRenderer();
 // ---------- game ----------
 const track = buildTrack(TRACKS.sunnyLoop);
 const minimap = createMinimap($('#minimap'));
+const sound = createSound(settings);
+
+function paintSoundButtons() {
+  $('#mute').textContent = settings.sound ? '🔊' : '🔇';
+  $('#music').classList.toggle('off', !settings.music);
+}
+$('#mute').onclick = () => { settings.sound = !settings.sound; save(); sound.applySettings(); paintSoundButtons(); };
+$('#music').onclick = () => { settings.music = !settings.music; save(); sound.applySettings(); paintSoundButtons(); };
+paintSoundButtons();
 const controls = createControls($('#controls'));
 let race = null;
 
@@ -75,6 +85,7 @@ function startRace() {
   };
   controls.setAutoGas(settings.autoGas);
   controls.reset();
+  sound.raceStart();
   $('#menu').hidden = true;
   document.body.classList.remove('in-menu');
   $('#finish').hidden = true;
@@ -84,6 +95,7 @@ function startRace() {
 
 function showMenu() {
   race = null;
+  sound.raceStop();
   $('#menu').hidden = false;
   document.body.classList.add('in-menu');
   $('#finish').hidden = true;
@@ -91,7 +103,8 @@ function showMenu() {
   $('#controls').hidden = true;
 }
 
-$('#start').onclick = () => rendererReady.then(startRace);
+// unlock() must run directly inside the tap for iOS to allow sound.
+$('#start').onclick = () => { sound.unlock(); rendererReady.then(startRace); };
 $('#pause').onclick = showMenu;
 $('#again').onclick = startRace;
 $('#tomenu').onclick = showMenu;
@@ -109,15 +122,21 @@ function frame(now) {
       acc -= STEP;
       const me = race.karts[0];
       const input = race.done ? { steer: 0, gas: 0, brake: 1 } : controls.read();
+      const lapBefore = me.lap, wallBefore = me.hitWall > 0;
       stepKart(me, input, track, STEP);
+      if (me.hitWall > 0 && !wallBefore) sound.bump();
+      if (me.lap > lapBefore && me.lap < track.laps) sound.lap();
       if (!race.done) race.time += STEP;
       if (!race.done && me.lap >= track.laps) {
         race.done = true;
         $('#finish-time').textContent = fmt(race.time);
         $('#finish').hidden = false;
+        sound.quiet();
+        sound.finish();
       }
     }
     const me = race.karts[0];
+    sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass);
     $('#lap').textContent = `Lap ${Math.min(me.lap + 1, track.laps)}/${track.laps}`;
     $('#time').textContent = fmt(race.time);
     renderer.draw(race);
