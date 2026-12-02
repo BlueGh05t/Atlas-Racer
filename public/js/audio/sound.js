@@ -1,9 +1,21 @@
 // All sounds are generated live with the Web Audio API: no audio files.
 // iOS only allows audio to start from a tap, so call unlock() from a button handler.
+//
+// Mix (loudest -> quietest): music, character voices, effects, wheels, engine.
+// Every bus has one number below, so the balance is easy to tune.
+
+const MIX = {
+  music: 1.6,
+  voice: 0.6,
+  fx: 0.5,
+  wheels: 0.8,
+  engine: 0.13,
+};
 
 export function createSound(settings) {
-  let ctx = null, master, sfxBus, musicBus;
-  let engine = null, grass = null, musicTimer = null;
+  let ctx = null, master, bus = {};
+  let loops = null, musicTimer = null, noise = null;
+  const lastSaid = {};
 
   function init() {
     if (ctx) return;
@@ -12,27 +24,36 @@ export function createSound(settings) {
     // Let sound play even when the iPhone's silent switch is on (Safari 16.4+).
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     ctx = new AC();
-    master = ctx.createGain(); master.connect(ctx.destination);
-    sfxBus = ctx.createGain(); sfxBus.connect(master);
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.35; musicBus.connect(master);
+    // A gentle compressor on the master keeps everything even and avoids clipping.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 3;
+    master = ctx.createGain();
+    master.connect(comp); comp.connect(ctx.destination);
+    for (const name of Object.keys(MIX)) {
+      bus[name] = ctx.createGain();
+      bus[name].gain.value = MIX[name];
+      bus[name].connect(master);
+    }
+    noise = noiseBuffer(2);
     applySettings();
+    window.__atlasAudio = { ctx, bus };   // for debugging / mix checks
   }
 
   function applySettings() {
     if (!ctx) return;
-    master.gain.value = settings.sound ? 0.8 : 0;
-    musicBus.gain.value = settings.music ? 0.35 : 0;
+    master.gain.value = settings.sound ? 0.9 : 0;
+    bus.music.gain.value = settings.music ? MIX.music : 0;
   }
 
-  function noiseBuffer(seconds = 1) {
+  function noiseBuffer(seconds) {
     const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
     const d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return b;
   }
 
-  // A short note: type, frequency (or [from, to] slide), length, volume, start delay.
-  function tone(type, freq, len, vol = 0.2, delay = 0, bus = sfxBus) {
+  // A short note: type, frequency (or [from, to] slide), length, volume, start delay, bus.
+  function tone(type, freq, len, vol = 0.2, delay = 0, out = bus.fx) {
     if (!ctx) return;
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -42,108 +63,220 @@ export function createSound(settings) {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g); g.connect(bus);
+    o.connect(g); g.connect(out);
     o.start(t); o.stop(t + len + 0.05);
   }
 
-  // ---------- continuous sounds: engine + grass rumble ----------
-  // Deep engine: low sawtooth + square, a sub-bass sine an octave below,
-  // a "chug" pulse (amplitude wobble at the cylinder firing rate),
-  // light distortion for grit, and a resonant low-pass for growl.
+  // A short burst of filtered noise (snare, whoosh, skid).
+  function hiss(len, vol, freq, q = 1, delay = 0, out = bus.fx, type = 'bandpass') {
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    if (Array.isArray(freq)) { f.frequency.setValueAtTime(freq[0], t); f.frequency.exponentialRampToValueAtTime(freq[1], t + len); }
+    else f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f); f.connect(g); g.connect(out);
+    src.start(t, Math.random()); src.stop(t + len + 0.05);
+  }
+
+  // ---------- character voices ----------
+  // A tiny "talking" synth: a buzzy tone shaped by two vowel filters (formants).
+  const VOWELS = { ee: [300, 2500], ih: [400, 2000], eh: [550, 1850], ah: [750, 1200], oh: [550, 900], oo: [330, 850], w: [300, 650], m: [280, 1100] };
+  const LINES = {
+    human: {
+      hi:     [['ah', 0.07, 1.0], ['ee', 0.18, 1.25]],
+      go:     [['eh', 0.08, 1.0], ['ih', 0.06, 1.1], ['oh', 0.22, 1.3]],              // "let's go!"
+      whee:   [['w', 0.06, 1.0], ['ee', 0.45, 1.5]],
+      oof:    [['oo', 0.16, 1.0, 0.75]],
+      uhoh:   [['ah', 0.12, 1.1], ['oh', 0.22, 0.85]],
+      yay:    [['eh', 0.07, 1.0], ['ee', 0.25, 1.35]],
+      woohoo: [['w', 0.05, 1.0], ['oo', 0.16, 1.15], ['w', 0.04, 1.2], ['oo', 0.35, 1.55]],
+    },
+    cat: {
+      hi:     [['m', 0.06, 1.0], ['ee', 0.1, 1.25], ['ah', 0.12, 1.1], ['oo', 0.12, 0.9]],   // "mew-ow"
+      go:     [['m', 0.05, 1.0], ['ee', 0.2, 1.4]],
+      whee:   [['m', 0.05, 1.0], ['ee', 0.15, 1.5], ['ah', 0.3, 1.25]],
+      oof:    [['m', 0.04, 0.8], ['ah', 0.12, 0.7, 0.6]],                                      // "mrrp"
+      uhoh:   [['m', 0.06, 1.0], ['ah', 0.15, 1.1], ['oo', 0.2, 0.8]],
+      yay:    [['m', 0.05, 1.0], ['ee', 0.12, 1.3], ['ah', 0.18, 1.45]],
+      woohoo: [['m', 0.05, 1.0], ['ee', 0.15, 1.4], ['ah', 0.2, 1.6], ['oo', 0.3, 1.2]],
+    },
+  };
+
+  function say(character, line, { cooldown = 0 } = {}) {
+    if (!ctx || !character) return;
+    const now = ctx.currentTime;
+    if (cooldown && now - (lastSaid[line] || -99) < cooldown) return;
+    lastSaid[line] = now;
+    const kind = character.look?.kind === 'cat' ? 'cat' : 'human';
+    const seq = LINES[kind][line];
+    if (!seq) return;
+    const base = (kind === 'cat' ? 520 : 330) * (character.voicePitch || 1);
+
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    const vib = ctx.createOscillator(); vib.frequency.value = 6;
+    const vibAmt = ctx.createGain(); vibAmt.gain.value = base * 0.02;
+    vib.connect(vibAmt); vibAmt.connect(o.frequency);
+    const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 6;
+    const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9;
+    const g2 = ctx.createGain(); g2.gain.value = 0.6;
+    const env = ctx.createGain(); env.gain.value = 0;
+    o.connect(f1); o.connect(f2); f1.connect(env); f2.connect(g2); g2.connect(env); env.connect(bus.voice);
+
+    let t = now + 0.02;
+    o.frequency.setValueAtTime(base * seq[0][2], t);
+    f1.frequency.setValueAtTime(VOWELS[seq[0][0]][0], t);
+    f2.frequency.setValueAtTime(VOWELS[seq[0][0]][1], t);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(1.2, t + 0.03);
+    for (const [v, d, p, pEnd] of seq) {
+      const [a, b] = VOWELS[v];
+      f1.frequency.linearRampToValueAtTime(a, t + Math.min(0.05, d));
+      f2.frequency.linearRampToValueAtTime(b, t + Math.min(0.05, d));
+      o.frequency.linearRampToValueAtTime(base * p, t + Math.min(0.06, d));
+      if (pEnd) o.frequency.linearRampToValueAtTime(base * pEnd, t + d);
+      t += d;
+    }
+    env.gain.setValueAtTime(1.2, t - 0.05);
+    env.gain.linearRampToValueAtTime(0, t + 0.06);
+    o.start(now); vib.start(now);
+    o.stop(t + 0.1); vib.stop(t + 0.1);
+  }
+
+  // ---------- continuous sounds: engine, wheels, tire squeal, grass ----------
   function distortionCurve(amount) {
     const n = 1024, c = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i / n) * 2 - 1; c[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x)); }
     return c;
   }
+  function noiseLoop(type, freq, q, out) {
+    const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(out);
+    src.start(0, Math.random());
+    return { src, filter: f, gain: g };
+  }
+
   function startLoops() {
-    if (!ctx || engine) return;
+    if (!ctx || loops) return;
+    // Engine: deep sawtooth + fifth, sub-bass, cylinder "chug", grit, growl filter.
     const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
     const o2 = ctx.createOscillator(); o2.type = 'square';
     const sub = ctx.createOscillator(); sub.type = 'sine';
     const g2 = ctx.createGain(); g2.gain.value = 0.35;
     const gSub = ctx.createGain(); gSub.gain.value = 0.9;
-
     const mix = ctx.createGain();
     o1.connect(mix); o2.connect(g2); g2.connect(mix);
-
-    // chug: an LFO wobbling the volume
     const chug = ctx.createGain(); chug.gain.value = 0.65;
     const lfo = ctx.createOscillator(); lfo.type = 'triangle';
     const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.35;
     lfo.connect(lfoDepth); lfoDepth.connect(chug.gain);
     mix.connect(chug);
-
     const shaper = ctx.createWaveShaper(); shaper.curve = distortionCurve(4); shaper.oversample = '2x';
     const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 300; filter.Q.value = 5;
     const gain = ctx.createGain(); gain.gain.value = 0;
     chug.connect(shaper); shaper.connect(filter); filter.connect(gain);
     sub.connect(gSub); gSub.connect(gain);
-    gain.connect(sfxBus);
+    gain.connect(bus.engine);
     for (const o of [o1, o2, sub, lfo]) o.start();
-    engine = { o1, o2, sub, lfo, gain, filter, nodes: [o1, o2, sub, lfo] };
 
-    const src = ctx.createBufferSource(); src.buffer = noiseBuffer(2); src.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.8;
-    const gg = ctx.createGain(); gg.gain.value = 0;
-    src.connect(bp); bp.connect(gg); gg.connect(sfxBus);
-    src.start();
-    grass = { src, gain: gg };
+    loops = {
+      engine: { o1, o2, sub, lfo, gain, filter },
+      oscs: [o1, o2, sub, lfo],
+      roll: noiseLoop('lowpass', 200, 0.7, bus.wheels),      // tires rolling on the road
+      squeal: noiseLoop('bandpass', 2200, 7, bus.wheels),     // tires squealing in turns
+      grass: noiseLoop('bandpass', 420, 0.8, bus.wheels),     // bumpy grass
+    };
   }
 
   function stopLoops() {
-    if (!engine) return;
-    for (const n of [...engine.nodes, grass.src]) { try { n.stop(); } catch {} }
-    engine = grass = null;
+    if (!loops) return;
+    for (const n of [...loops.oscs, loops.roll.src, loops.squeal.src, loops.grass.src]) { try { n.stop(); } catch {} }
+    loops = null;
   }
 
-  // Called every frame while racing. speedFrac 0..1, throttle 0..1 (GO = 1).
-  function updateKart(speedFrac, onGrass, throttle = 0) {
-    if (!engine) return;
+  // Called every frame while racing.
+  // speedFrac 0..1, throttle 0..1 (GO = 1), steer -1..1.
+  function updateKart(speedFrac, onGrass, throttle = 0, steer = 0) {
+    if (!loops) return;
     const t = ctx.currentTime, f = Math.max(0, Math.min(1.2, Math.abs(speedFrac)));
     const roar = throttle >= 1 ? 1 : 0;
-    const base = 36 + f * 62 + roar * 6;                   // ~36 Hz idle .. ~100 Hz flat out
-    engine.o1.frequency.setTargetAtTime(base, t, 0.12);
-    engine.o2.frequency.setTargetAtTime(base * 1.5 + 1.5, t, 0.12);   // a fifth above: fuller
-    engine.sub.frequency.setTargetAtTime(base / 2, t, 0.12);
-    engine.lfo.frequency.setTargetAtTime(base / 4, t, 0.12);          // chug rate follows revs
-    engine.filter.frequency.setTargetAtTime(260 + f * 700 + roar * 500, t, 0.15);
-    engine.gain.gain.setTargetAtTime(0.07 + f * 0.06 + roar * 0.05, t, 0.15);
-    grass.gain.gain.setTargetAtTime(onGrass ? 0.12 * f : 0, t, 0.05);
+    const e = loops.engine;
+    const base = 36 + f * 62 + roar * 6;
+    e.o1.frequency.setTargetAtTime(base, t, 0.12);
+    e.o2.frequency.setTargetAtTime(base * 1.5 + 1.5, t, 0.12);
+    e.sub.frequency.setTargetAtTime(base / 2, t, 0.12);
+    e.lfo.frequency.setTargetAtTime(base / 4, t, 0.12);
+    e.filter.frequency.setTargetAtTime(260 + f * 700 + roar * 500, t, 0.15);
+    e.gain.gain.setTargetAtTime(0.06 + f * 0.05 + roar * 0.04, t, 0.15);
+
+    // Wheels: rolling hum rises with speed (quieter on grass, where the rumble takes over).
+    loops.roll.filter.frequency.setTargetAtTime(150 + f * 500, t, 0.1);
+    loops.roll.gain.gain.setTargetAtTime(onGrass ? 0.05 * f : 0.22 * f, t, 0.1);
+    loops.grass.gain.gain.setTargetAtTime(onGrass ? 0.3 * f : 0, t, 0.05);
+    // Squeal only when turning hard at speed on the road.
+    const turn = !onGrass && f > 0.45 ? Math.abs(steer) * (f - 0.45) * 1.8 : 0;
+    loops.squeal.gain.gain.setTargetAtTime(0.12 * turn, t, turn ? 0.08 : 0.04);
+    loops.squeal.filter.frequency.setTargetAtTime(1900 + f * 700, t, 0.1);
   }
 
   // ---------- one-shot effects ----------
   const sfx = {
-    tap: () => tone('triangle', 880, 0.08, 0.15),
-    bump: () => { tone('sine', [180, 50], 0.25, 0.5); tone('square', [90, 40], 0.12, 0.12); },
-    lap: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0.18, 0.25, i * 0.09)),
+    tap: () => tone('triangle', 880, 0.08, 0.3),
+    bump: () => { tone('sine', [180, 50], 0.25, 0.7); hiss(0.15, 0.5, 900, 1.5); },
+    lap: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0.18, 0.4, i * 0.09)),
     finish: () => {
       const notes = [523, 523, 523, 659, 784, 0, 659, 784, 1047];
-      notes.forEach((f, i) => f && tone('square', f, i === notes.length - 1 ? 0.7 : 0.14, 0.15, i * 0.13));
-      notes.forEach((f, i) => f && tone('triangle', f / 2, 0.14, 0.15, i * 0.13));
+      notes.forEach((f, i) => f && tone('square', f, i === notes.length - 1 ? 0.7 : 0.14, 0.2, i * 0.13));
+      notes.forEach((f, i) => f && tone('triangle', f / 2, 0.14, 0.25, i * 0.13));
     },
+    whoosh: () => hiss(0.45, 0.35, [600, 3000], 1.2),        // speeding up on GO
+    skid: () => hiss(0.35, 0.3, [2600, 1500], 6),            // start of a hard turn
   };
 
-  // ---------- background music: a small original loop ----------
-  // Simple step sequencer scheduled slightly ahead of time.
-  const BPM = 132, STEP = 60 / BPM / 2;     // eighth notes
-  const N = (s) => (s ? 440 * Math.pow(2, (s - 69) / 12) : 0);
-  // MIDI numbers, 0 = rest. 32 steps (4 bars).
-  const melody = [72, 0, 76, 79, 81, 0, 79, 76, 74, 0, 76, 74, 72, 0, 67, 0,
-                  72, 0, 76, 79, 84, 0, 83, 81, 79, 0, 76, 79, 81, 79, 76, 74];
-  const bass   = [48, 48, 55, 48, 53, 53, 60, 53, 55, 55, 62, 55, 48, 48, 55, 48,
-                  48, 48, 55, 48, 53, 53, 60, 53, 55, 55, 62, 55, 43, 43, 50, 55];
+  // ---------- background music: an original 2-part loop ----------
+  const BPM = 128, STEP = 60 / BPM / 2;     // eighth notes
+  const N = (s) => 440 * Math.pow(2, (s - 69) / 12);
+  // MIDI numbers, 0 = rest. Part A and part B, 32 steps (4 bars) each.
+  const melody = [
+    72, 0, 76, 79, 81, 0, 79, 76, 74, 0, 76, 74, 72, 0, 67, 0,
+    72, 0, 76, 79, 84, 0, 83, 81, 79, 0, 76, 79, 81, 79, 76, 74,
+    77, 0, 77, 76, 77, 79, 81, 0, 79, 0, 76, 0, 72, 74, 76, 0,
+    77, 0, 81, 79, 77, 76, 74, 76, 79, 0, 0, 83, 84, 0, 0, 0,
+  ];
+  // One chord per bar (root MIDI note); major unless marked minor.
+  const chords = [[48], [53], [55], [48], [48], [53], [55], [48], [53], [48], [57, 'm'], [55], [53], [48], [55], [55]];
   let step = 0, nextTime = 0;
+
+  function musicStep(i, d) {
+    const bar = Math.floor(i / 8) % 16, inBar = i % 8;
+    const [root, kind] = chords[bar];
+    const third = kind === 'm' ? 3 : 4;
+    const m = bus.music;
+    if (melody[i]) {
+      tone('square', N(melody[i]), STEP * 0.85, 0.07, d, m);
+      tone('triangle', N(melody[i] + 12), STEP * 0.6, 0.03, d, m);      // sparkle an octave up
+    }
+    // bass: root / fifth bounce
+    tone('triangle', N(inBar % 4 === 2 ? root + 7 : root), STEP * 0.9, 0.22, d, m);
+    // arpeggio pad
+    const arp = [0, third, 7, 12][inBar % 4];
+    tone('sine', N(root + 12 + arp), STEP * 1.2, 0.05, d, m);
+    // drums
+    if (inBar % 4 === 0) tone('sine', [150, 45], 0.14, 0.5, d, m);       // kick
+    if (inBar % 4 === 2) hiss(0.12, 0.22, 1800, 0.8, d, m);             // snare
+    hiss(0.03, inBar % 2 ? 0.05 : 0.08, 8000, 1, d, m, 'highpass');     // hi-hat
+  }
+
   function startMusic() {
     if (!ctx || musicTimer) return;
     step = 0; nextTime = ctx.currentTime + 0.1;
     musicTimer = setInterval(() => {
       while (nextTime < ctx.currentTime + 0.2) {
-        const d = nextTime - ctx.currentTime;
-        const i = step % 32;
-        if (melody[i]) tone('square', N(melody[i]), STEP * 0.9, 0.06, d, musicBus);
-        tone('triangle', N(bass[i]), STEP * 0.95, 0.18, d, musicBus);
-        if (i % 4 === 0) tone('sine', [150, 45], 0.12, 0.35, d, musicBus);                   // kick
-        if (i % 4 === 2) tone('square', [2500, 1800], 0.03, 0.03, d, musicBus);             // hat
+        musicStep(step % melody.length, nextTime - ctx.currentTime);
         step++; nextTime += STEP;
       }
     }, 50);
@@ -154,9 +287,15 @@ export function createSound(settings) {
     unlock() { init(); if (ctx && ctx.state !== 'running') ctx.resume(); },
     raceStart() { this.unlock(); startLoops(); startMusic(); },
     raceStop() { stopLoops(); stopMusic(); },
-    quiet() { if (engine) updateKart(0, false); if (engine) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3); stopMusic(); },
+    quiet() {
+      if (!loops) return;
+      const t = ctx.currentTime;
+      for (const g of [loops.engine.gain, loops.roll.gain, loops.squeal.gain, loops.grass.gain]) g.gain.setTargetAtTime(0, t, 0.3);
+      stopMusic();
+    },
     updateKart,
     applySettings,
+    say,
     ...Object.fromEntries(Object.entries(sfx).map(([k, f]) => [k, () => ctx && f()])),
   };
 }

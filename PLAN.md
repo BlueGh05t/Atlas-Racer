@@ -26,6 +26,10 @@ Built in small, playable steps. Each session should end with a playable, committ
 - [x] **Step 1c — Camera + sound:** raised over-the-head chase camera; all sound generated in
       code (`public/js/audio/sound.js`, Web Audio, no files): engine hum by speed, grass rumble,
       wall bump, lap chime, finish fanfare, original music loop. 🔊 / 🎵 toggles in the HUD.
+- [x] **Step 1d — Sound mix:** music leads (2-part original loop with chords + drums);
+      character voice reactions (synth "Wheee!", "Oof!", "Yay!", meows for cats, per-character
+      pitch); tire roll + squeal on turns; engine pushed to the background. All levels are in
+      the `MIX` table at the top of `sound.js`.
 - [ ] **Step 2 — Online:** room codes, two players see each other race (WebSocket on server.js),
       deploy to Render.
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,

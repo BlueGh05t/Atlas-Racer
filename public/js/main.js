@@ -2,7 +2,7 @@
 
 import { TRACKS, buildTrack, gridSlot } from './game/track.js';
 import { createKart, stepKart, DIFFICULTY } from './game/physics.js';
-import { CHARACTERS } from './game/characters.js';
+import { CHARACTERS, characterById } from './game/characters.js';
 import { createMinimap } from './render/minimap.js';
 import { createSound } from './audio/sound.js';
 import { createControls } from './input/controls.js';
@@ -25,7 +25,7 @@ function renderMenu() {
     b.style.setProperty('--kart', c.color);
     const face = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : c.icon;
     b.innerHTML = `<span class="icon">${face}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>`;
-    b.onclick = () => { settings.character = c.id; save(); renderMenu(); };
+    b.onclick = () => { settings.character = c.id; save(); renderMenu(); sound.unlock(); sound.say(c, 'hi'); };
     charGrid.appendChild(b);
   }
   for (const b of document.querySelectorAll('#difficulty button')) {
@@ -86,6 +86,7 @@ function startRace() {
   controls.setAutoGas(settings.autoGas);
   controls.reset();
   sound.raceStart();
+  sound.say(characterById(settings.character), 'go');
   $('#menu').hidden = true;
   document.body.classList.remove('in-menu');
   $('#finish').hidden = true;
@@ -122,11 +123,18 @@ function frame(now) {
       acc -= STEP;
       const me = race.karts[0];
       const input = race.done ? { steer: 0, gas: 0, brake: 1 } : controls.read();
-      const lapBefore = me.lap, wallBefore = me.hitWall > 0;
+      const lapBefore = me.lap, wallBefore = me.hitWall > 0, grassBefore = me.onGrass;
       stepKart(me, input, track, STEP);
+      // ----- sound + voice reactions -----
+      const who = characterById(me.character);
+      const fast = me.speed / DIFFICULTY.normal.maxSpeed;
+      if (me.hitWall > 0 && !wallBefore) { sound.bump(); sound.say(who, 'oof', { cooldown: 2.5 }); }
+      else if (me.onGrass && !grassBefore && fast > 0.4) sound.say(who, 'uhoh', { cooldown: 7 });
+      if (input.gas >= 1 && (race.throttle || 0) < 1) { sound.whoosh(); sound.say(who, 'whee', { cooldown: 6 }); }
+      if (input.steer && !race.steer && fast > 0.6 && !me.onGrass) sound.skid();
       race.throttle = input.gas;
-      if (me.hitWall > 0 && !wallBefore) sound.bump();
-      if (me.lap > lapBefore && me.lap < track.laps) sound.lap();
+      race.steer = input.steer;
+      if (me.lap > lapBefore && me.lap < track.laps) { sound.lap(); sound.say(who, 'yay'); }
       if (!race.done) race.time += STEP;
       if (!race.done && me.lap >= track.laps) {
         race.done = true;
@@ -134,10 +142,11 @@ function frame(now) {
         $('#finish').hidden = false;
         sound.quiet();
         sound.finish();
+        sound.say(characterById(me.character), 'woohoo');
       }
     }
     const me = race.karts[0];
-    sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass, race.throttle);
+    sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass, race.throttle, race.steer);
     $('#lap').textContent = `Lap ${Math.min(me.lap + 1, track.laps)}/${track.laps}`;
     $('#time').textContent = fmt(race.time);
     renderer.draw(race);
