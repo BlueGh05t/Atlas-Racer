@@ -133,3 +133,18 @@ for (const def of TRACK_LIST) {
     }
   });
 }
+
+test("Atlas' super track: the lake and bush stay off the road", () => {
+  const def = TRACK_LIST.find((d) => d.id === 'atlasSuper');
+  const t = buildTrack(def), clear = t.halfWidth + t.shoulder + 30;
+  const { lake, bushes } = def.scenery;
+  // Check points all along the lake's edge, and the bush.
+  for (let i = 0; i < lake.length; i++) {
+    const [ax, ay] = lake[i], [bx, by] = lake[(i + 1) % lake.length];
+    for (let k = 0; k < 10; k++) {
+      const x = ax + ((bx - ax) * k) / 10, y = ay + ((by - ay) * k) / 10;
+      assert.ok(Math.abs(locate(t, x, y).offset) > clear, `lake edge too close at ${x},${y}`);
+    }
+  }
+  for (const [x, y] of bushes) assert.ok(Math.abs(locate(t, x, y).offset) > clear + 60, 'bush too close');
+});

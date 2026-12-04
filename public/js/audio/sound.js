@@ -85,7 +85,27 @@ export function createSound(settings) {
   // ---------- character voices ----------
   // A tiny "talking" synth: a buzzy tone shaped by two vowel filters (formants).
   const VOWELS = { ee: [300, 2500], ih: [400, 2000], eh: [550, 1850], ah: [750, 1200], oh: [550, 900], oo: [330, 850], w: [300, 650], m: [280, 1100] };
+  // '_' is a short silence (for laughs). Lines a voice doesn't have are skipped;
+  // EXTRAS below add sound effects on top of (or instead of) the voice.
   const LINES = {
+    tree: {   // Harold: jolly and silly
+      hi:     [['oh', 0.1, 0.9], ['_', 0.05], ['oh', 0.1, 1.0], ['_', 0.05], ['oh', 0.18, 1.1]],         // "ho ho ho!"
+      go:     [['w', 0.05, 1.0], ['ee', 0.12, 1.3], ['_', 0.03], ['ee', 0.1, 1.5], ['_', 0.03], ['ee', 0.2, 1.7]],
+      whee:   [['ee', 0.07, 1.5, 1.3], ['_', 0.04], ['ee', 0.07, 1.6, 1.35], ['_', 0.04], ['ee', 0.09, 1.7, 1.4]],   // giggle
+      giggle: [['ee', 0.06, 1.5, 1.3], ['_', 0.04], ['ih', 0.06, 1.6, 1.35], ['_', 0.04], ['ee', 0.06, 1.7, 1.4], ['_', 0.04], ['ee', 0.12, 1.8, 1.3]],
+      oof:    [['oh', 0.18, 1.2, 0.6]],
+      uhoh:   [['ah', 0.12, 1.1], ['oh', 0.22, 0.8]],
+      yay:    [['eh', 0.07, 1.0], ['ee', 0.12, 1.4], ['_', 0.04], ['ee', 0.08, 1.6], ['_', 0.04], ['ee', 0.14, 1.8]],
+      woohoo: [['ah', 0.12, 0.75], ['_', 0.06], ['ah', 0.12, 0.8], ['_', 0.06], ['ah', 0.12, 0.85], ['_', 0.06], ['ah', 0.12, 0.95], ['_', 0.06], ['oh', 0.35, 1.1, 0.7]],   // big belly laugh
+    },
+    catgirl: {   // Filomena: sweet mews
+      hi:     [['m', 0.06, 1.0], ['ee', 0.12, 1.3], ['oo', 0.14, 1.05]],
+      go:     [['m', 0.05, 1.0], ['ee', 0.22, 1.45]],
+      oof:    [['m', 0.04, 0.9], ['ee', 0.1, 1.1, 0.8]],
+      uhoh:   [['m', 0.05, 1.0], ['ah', 0.12, 1.1], ['oo', 0.18, 0.8]],
+      yay:    [['m', 0.05, 1.0], ['ee', 0.14, 1.35], ['oo', 0.14, 1.15]],
+      woohoo: [['m', 0.05, 1.0], ['ee', 0.1, 1.4], ['_', 0.04], ['ee', 0.08, 1.6], ['_', 0.04], ['ee', 0.16, 1.5, 1.2]],
+    },
     human: {
       hi:     [['ah', 0.07, 1.0], ['ee', 0.18, 1.25]],
       go:     [['eh', 0.08, 1.0], ['ih', 0.06, 1.1], ['oh', 0.22, 1.3]],              // "let's go!"
@@ -111,10 +131,12 @@ export function createSound(settings) {
     const now = ctx.currentTime;
     if (cooldown && now - (lastSaid[line] || -99) < cooldown) return;
     lastSaid[line] = now;
-    const kind = character.look?.kind === 'cat' ? 'cat' : 'human';
-    const seq = LINES[kind][line];
+    const kind = character.voice || (character.look?.kind === 'cat' ? 'cat' : 'human');
+    const extra = EXTRAS[kind]?.[line];
+    if (extra) extra();
+    const seq = LINES[kind]?.[line];
     if (!seq) return;
-    const base = (kind === 'cat' ? 520 : 330) * (character.voicePitch || 1);
+    const base = ({ cat: 520, catgirl: 440, tree: 260 }[kind] || 330) * (character.voicePitch || 1);
 
     const o = ctx.createOscillator(); o.type = 'sawtooth';
     const vib = ctx.createOscillator(); vib.frequency.value = 6;
@@ -133,6 +155,13 @@ export function createSound(settings) {
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(1.2, t + 0.03);
     for (const [v, d, p, pEnd] of seq) {
+      if (v === '_') {                         // short silence
+        env.gain.linearRampToValueAtTime(0, t + 0.015);
+        env.gain.setValueAtTime(0, t + d);
+        env.gain.linearRampToValueAtTime(1.2, t + d + 0.015);
+        t += d;
+        continue;
+      }
       const [a, b] = VOWELS[v];
       f1.frequency.linearRampToValueAtTime(a, t + Math.min(0.05, d));
       f2.frequency.linearRampToValueAtTime(b, t + Math.min(0.05, d));
@@ -234,6 +263,12 @@ export function createSound(settings) {
     loops.squeal.filter.frequency.setTargetAtTime(1900 + f * 700, t, 0.1);
   }
 
+  // Sound effects that go with a voice line (by voice, then line).
+  const EXTRAS = {
+    tree: { oof: () => (Math.random() < 0.5 ? sfx.boing() : sfx.honk()), whee: () => sfx.boing(), woohoo: () => sfx.jingle(), hi: () => sfx.jingle() },
+    catgirl: { whee: () => sfx.purr(), purr: () => sfx.purr(), hi: () => sfx.purr() },
+  };
+
   const VEHICLE_SOUND = {
     kart:   { pitch: 1, chug: 1, bright: 1, loud: 1, tires: true },
     hotrod: { pitch: 0.72, chug: 0.6, bright: 0.85, loud: 1.5, tires: true },
@@ -252,6 +287,26 @@ export function createSound(settings) {
     },
     whoosh: () => hiss(0.45, 0.35, [600, 3000], 1.2),        // speeding up on GO
     skid: () => hiss(0.35, 0.3, [2600, 1500], 6),            // start of a hard turn
+    // Harold's silly noises
+    boing: () => { tone('sine', [220, 520], 0.12, 0.5); tone('sine', [520, 180], 0.35, 0.45, 0.12); },
+    honk: () => [0, 0.16].forEach((d) => { tone('square', [330, 300], 0.13, 0.22, d); tone('sawtooth', [440, 400], 0.13, 0.12, d); }),
+    jingle: () => [1568, 1760, 2093, 1760, 2349].forEach((f, i) => { tone('triangle', f, 0.25, 0.12, i * 0.07); tone('sine', f * 2.01, 0.15, 0.05, i * 0.07); }),
+    // Filomena's loud happy purr: a low rumble pulsing ~22 times a second
+    purr: () => {
+      if (!ctx) return;
+      const t = ctx.currentTime, len = 1.4;
+      const src = ctx.createBufferSource(); src.buffer = noise;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 3;
+      const am = ctx.createGain(); am.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 22;
+      const depth = ctx.createGain(); depth.gain.value = 0.9;
+      lfo.connect(depth); depth.connect(am.gain);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(1.4, t + 0.15);
+      env.gain.setValueAtTime(1.4, t + len - 0.3); env.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(f); f.connect(am); am.connect(env); env.connect(bus.voice);
+      src.start(t, Math.random()); lfo.start(t); src.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+    },
     bubbles: () => { for (let i = 0; i < 4; i++) tone('sine', [500 + i * 180, 1400 + i * 300], 0.09, 0.18, i * 0.07); },
   };
 

@@ -117,6 +117,12 @@ export function stepKart(k, input, track, dt) {
     k.angle = wrapAngle(k.angle + wrapAngle(along - k.angle) * 0.5);
     k.moveAngle = wrapAngle(k.moveAngle + wrapAngle(along - k.moveAngle) * 0.7);
     k.hitWall = 0.25;
+    // On the outside of a corner one push can fall a hair short: check again.
+    const again = locate(track, k.x, k.y);
+    if (Math.abs(again.offset) > wall) {
+      const s2 = Math.sign(again.offset), p2 = Math.abs(again.offset) - wall + 2;
+      k.x -= -again.ty * s2 * p2; k.y -= again.tx * s2 * p2;
+    }
   }
   if (k.hitWall > 0) k.hitWall -= dt;
 

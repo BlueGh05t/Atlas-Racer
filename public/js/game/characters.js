@@ -39,6 +39,26 @@ export const CHARACTERS = [
     color: '#3a3a4a', trim: '#ffd84f', icon: '🐈‍⬛',
     look: { kind: 'cat', fur: '#26262e', patch: '#26262e', eyes: '#ffd84f', collar: '#e3262f', fluffy: false },
   },
+  // ---- designed by our young artist (original drawings in public/art/) ----
+  {
+    id: 'harold', voicePitch: 0.95, name: 'Harold', blurb: 'Funny Christmas tree who loves presents',
+    color: '#d62828', trim: '#ffd23f', icon: '🎄', voice: 'tree', drawing: 'art/harold.jpg',
+    look: {
+      kind: 'tree', green: '#2e9e4f', green2: '#24894a', trunk: '#7a4f2a',
+      ornament: '#e3262f', ornament2: '#ffd23f', gift: '#e3262f', ribbon: '#ffd23f',
+      portrait: { pos: [150, 84, 34], look: [-6, 64, -2] },
+    },
+  },
+  {
+    id: 'filomena', voicePitch: 1.18, name: 'Filomena', blurb: 'Sweet cat-girl who loves ice cream',
+    color: '#ff9ccf', trim: '#6fe0c0', icon: '🍦', voice: 'catgirl', drawing: 'art/filomena.jpg',
+    look: {
+      kind: 'human', skin: '#f6d3b3', hair: '#3a2723', hairStyle: 'long', outfit: '#ff9ccf', accent: '#6fe0c0',
+      catEars: true, happyEyes: true, dress: true, gloves: '#6fe0c0', buckle: '#ffd23f',
+      tail: '#b3a79c', tailStripe: '#6b5b52', wave: true, prop: 'icecream',
+      portrait: { pos: [104, 66, 18], look: [-4, 47, -4] },
+    },
+  },
 ];
 
 export const characterById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];

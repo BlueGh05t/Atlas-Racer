@@ -53,10 +53,24 @@ Built in small, playable steps. Each session should end with a playable, committ
       Track colours are data (`colors`), used by 3D, 2D and the menu thumbnails.
       Online: each player's vehicle is shown; the host picks the track in the lobby.
       Online countdown now runs on the real clock (a slow device used to say GO late).
+- [x] **Step 2c — Our artist's characters + track:** from the daughter's drawings.
+      **Harold** (funny Christmas tree who loves presents): `look.kind: 'tree'` in `figures.js`
+      — spiky zig-zag branch tiers, clear front with big eyes + smile, two strings of
+      multicoloured lights, red/gold ornaments, gold star, trunk, wrapped present. Voice `tree`:
+      "ho ho ho", giggles (also every ~10 s while driving), boing/honk on bumps, jingle +
+      belly laugh at the finish. **Filomena** (sweet cat-girl who loves ice cream): human model
+      with cat ears, long hair, closed happy eyes with lashes, collar, dress, gloves with a
+      triangle opening, tabby tail, chocolate ice cream held up high. Voice `catgirl`: mews and a
+      loud purr (also while driving). Her original drawings are in `public/art/` and pinned to
+      their menu cards (bigger when selected). Characters can set their own portrait camera.
+      **Atlas' super track** traced from her map (`track.js`, drawing pixels × 2.2), corners
+      rounded by `roundCorners()` (track `cornerRadius`), her lake (with the little "m" waves),
+      bush and trees as `scenery`. Tests check the lake/bush stay off the road.
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,
       catch-up boost for whoever is behind.
 - [ ] Later ideas: items, drift + boost pads, more tracks, AI racers,
-      daughter's drawings as characters. Adding a track = a `TRACKS` entry (points + colors +
+      more of the daughter's characters (same recipe: a `look` in `characters.js` + a builder in
+      `figures.js` + a voice in `sound.js`). Adding a track = a `TRACKS` entry (points + colors +
       theme); a new theme also needs a `build<Theme>` scenery function in `render3d.js`.
 
 ## Layout

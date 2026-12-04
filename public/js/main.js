@@ -64,7 +64,8 @@ function renderMenu() {
     b.className = 'char' + (c.id === settings.character ? ' selected' : '');
     b.style.setProperty('--kart', c.color);
     const face = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : c.icon;
-    b.innerHTML = `<span class="icon">${face}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>`;
+    b.innerHTML = `<span class="icon">${face}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>` +
+      (c.drawing ? `<img class="drawing" src="${c.drawing}" alt="Original drawing of ${c.name}">` : '');
     b.onclick = () => {
       settings.character = c.id; save();
       if (drawVehicles) vehiclePics = drawVehicles(VEHICLES, c);   // show them driving each vehicle
@@ -216,6 +217,11 @@ function frame(now) {
       race.throttle = input.gas;
       race.steer = input.steer;
       if (me.lap > lapBefore && me.lap < track.laps) { sound.lap(); sound.say(who, 'yay'); }
+      // Harold giggles and Filomena purrs every now and then while driving along.
+      const chatter = { tree: 'giggle', catgirl: 'purr' }[who.voice];
+      if (chatter && !race.done && race.countdown <= 0 && fast > 0.3 && (race.nextChatter = (race.nextChatter ?? 4) - STEP) <= 0) {
+        sound.say(who, chatter); race.nextChatter = 9 + Math.random() * 7;
+      }
       // Underwater: a little burble of bubbles now and then.
       if (track.theme === 'reef' && !race.done && (race.nextBubbles -= STEP) <= 0) { sound.bubbles(); race.nextBubbles = 5 + Math.random() * 6; }
       if (!race.done && race.countdown <= 0) race.time += STEP;
@@ -397,4 +403,4 @@ const linkCode = new URLSearchParams(location.search).get('room');
 if (linkCode) { $('#code').value = linkCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); showOnlineChoose(); }
 
 // For debugging in the browser console.
-window.__atlas = { get race() { return race; }, lobby, DIFFICULTY };
+window.__atlas = { get race() { return race; }, lobby, sound, DIFFICULTY };

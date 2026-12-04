@@ -165,9 +165,29 @@ export function createRenderer(canvas) {
 
   // ---------- Sunny Loop: trees, hills, clouds ----------
   function buildSunny(track, w) {
+    w.userData.update = (t, dt) => { for (const c of w.children) c.userData.update?.(t, dt); };
     w.add(startArch(track, { post: '#ff4fa3', banner: '#1b1446', text: '★ ATLAS RACER ★', fg: '#ffe14f' }));
     const rand = seeded(11);
-    const trees = spotsBeside(track, 140, rand, 70, 700).map(([x, z]) => [x, z, 0.7 + rand() * 0.8, rand()]);
+    const extra = track.scenery || {};
+    const lake = extra.lake;
+    // Is (x, z) in (or right next to) the lake?
+    const inLake = (x, z, pad = 0) => {
+      if (!lake) return false;
+      let inside = false;
+      for (let i = 0, j = lake.length - 1; i < lake.length; j = i++) {
+        const [xi, yi] = lake[i], [xj, yj] = lake[j];
+        if ((yi > z) !== (yj > z) && x < ((xj - xi) * (z - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (inside || !pad) return inside;
+      return lake.some(([lx, ly]) => Math.hypot(lx - x, ly - z) < pad);
+    };
+    const nearBush = (x, z) => (extra.bushes || []).some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 260);
+    const trees = spotsBeside(track, 140, rand, 70, 700)
+      .filter(([x, z]) => !inLake(x, z, 120) && !nearBush(x, z))
+      .map(([x, z]) => [x, z, 0.7 + rand() * 0.8, rand()]);
+    for (const [x, z] of extra.trees || []) trees.push([x, z, 1.8, 0.5]);   // the trees from the drawing: big ones
+    if (lake) w.add(buildLake(lake, rand));
+    for (const [x, z, s] of extra.bushes || []) w.add(buildBush(x, z, s, rand));
     const trunkGeo = new THREE.CylinderGeometry(5, 7, 30, 6);
     const leafGeo = new THREE.ConeGeometry(28, 70, 8);
     const trunks = new THREE.InstancedMesh(trunkGeo, mat('#7a4f2a'), trees.length);
@@ -197,6 +217,76 @@ export function createRenderer(canvas) {
       cloud.position.set(mx + Math.cos(a) * r, 700 + rand() * 300, mz + Math.sin(a) * r);
       w.add(cloud);
     }
+  }
+
+  // A lake from a list of [x, y] edge points: sandy rim, blue water, little waves.
+  function buildLake(points, rand) {
+    const g = new THREE.Group();
+    let cx = 0, cz = 0;
+    for (const [x, z] of points) { cx += x; cz += z; }
+    cx /= points.length; cz /= points.length;
+    const shape = (grow) => {
+      const sh = new THREE.Shape();
+      points.forEach(([x, z], i) => {
+        const px = cx + (x - cx) * grow, pz = cz + (z - cz) * grow;
+        i ? sh.lineTo(px, -pz) : sh.moveTo(px, -pz);     // shape is in x/y; turned flat below
+      });
+      return sh;
+    };
+    const flat = (grow, color, y) => {
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(shape(grow), 24), mat(color));
+      m.rotation.x = -Math.PI / 2; m.position.y = y;
+      return m;
+    };
+    g.add(flat(1.07, '#ead9a2', 0.3));       // sandy beach
+    g.add(flat(1.0, '#3fa4ee', 0.5));        // water
+    g.add(flat(0.75, '#2f8fdc', 0.55));      // deeper middle
+    // The little "m" waves from the drawing, bobbing gently.
+    const waves = [];
+    for (let k = 0; k < 14; k++) {
+      let x, z, tries = 0;
+      do { x = cx + (rand() - 0.5) * 900; z = cz + (rand() - 0.5) * 900; tries++; }
+      while (!pointInPoly(points, x, z, 0.85, cx, cz) && tries < 30);
+      const wave = new THREE.Group();
+      for (const dx of [-9, 9]) {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(9, 2.2, 6, 12, Math.PI), mat('#ffffff', 0.3));
+        arc.position.x = dx;
+        wave.add(arc);
+      }
+      wave.position.set(x, 4, z);
+      wave.rotation.y = rand() * Math.PI;
+      waves.push({ wave, ph: rand() * 6 });
+      g.add(wave);
+    }
+    g.userData.update = (t) => { for (const { wave, ph } of waves) wave.position.y = 3 + Math.sin(t * 1.6 + ph) * 2; };
+    return g;
+  }
+  function pointInPoly(points, x, z, grow = 1, cx = 0, cz = 0) {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const xi = cx + (points[i][0] - cx) * grow, yi = cz + (points[i][1] - cz) * grow;
+      const xj = cx + (points[j][0] - cx) * grow, yj = cz + (points[j][1] - cz) * grow;
+      if ((yi > z) !== (yj > z) && x < ((xj - xi) * (z - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  // A big round bush: a cluster of green balls with a few red berries.
+  function buildBush(x, z, s, rand) {
+    const g = new THREE.Group();
+    for (let k = 0; k < 9; k++) {
+      const r = (45 + rand() * 30) * s;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat(k % 3 ? '#3f9e3a' : '#4cb544'));
+      ball.position.set((rand() - 0.5) * 200 * s, r * 0.6, (rand() - 0.5) * 120 * s);
+      g.add(ball);
+    }
+    for (let k = 0; k < 10; k++) {
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(6, 8, 6), mat('#e3262f', 0.2));
+      berry.position.set((rand() - 0.5) * 180 * s, 40 + rand() * 40, (rand() - 0.5) * 110 * s);
+      g.add(berry);
+    }
+    g.position.set(x, 0, z);
+    return g;
   }
 
   // ---------- Coral Reef: coral, kelp, rocks, shipwreck, fish, bubbles, light rays ----------
