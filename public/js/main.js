@@ -128,6 +128,20 @@ $('#music').onclick = () => { settings.music = !settings.music; save(); sound.ap
 paintSoundButtons();
 const controls = createControls($('#controls'));
 let race = null;
+const INTRO_TOTAL = 6;          // seconds from the start of the flyover to GO
+const INTRO_FLY = INTRO_TOTAL - 0.6;   // camera lands behind you just before GO
+
+// Solo: a tap during the flyover skips straight to 3-2-1.
+window.addEventListener('pointerdown', (e) => {
+  if (!race?.solo || race.intro >= 1 || e.target.closest('#pause')) return;
+  race.intro = 1;
+  race.goAt = Math.min(race.goAt, performance.now() + 3000);
+  endIntro();
+}, true);
+function endIntro() {
+  document.body.classList.remove('intro');
+  $('#skip').hidden = true;
+}
 
 // opts.slot: grid position. opts.rival: the other player (online only). opts.track: track id.
 function startRace(opts = {}) {
@@ -139,8 +153,13 @@ function startRace(opts = {}) {
     focusId: 'me',
     time: 0,
     done: false,
-    countdown: opts.rival ? 3 : 0,   // online races start together after 3-2-1
-    goAt: performance.now() + 3000,
+    // Every race opens with a camera flyover, then 3-2-1-GO. Online, both devices get
+    // the start message together, so they say GO together too.
+    countdown: INTRO_TOTAL,
+    startAt: performance.now(),
+    goAt: performance.now() + INTRO_TOTAL * 1000,
+    intro: 0,
+    solo: !opts.rival,
     steps: 0,
     remote: null,
   };
@@ -158,7 +177,9 @@ function startRace(opts = {}) {
   sound.setRace({ theme: track.theme, vehicle: settings.vehicle });
   sound.raceStart();
   race.nextBubbles = 2;
-  if (!race.countdown) sound.say(characterById(settings.character), 'go');
+  sound.say(characterById(settings.character), 'hi');
+  document.body.classList.add('intro');
+  $('#skip').hidden = !race.solo;
   $('#menu').hidden = true;
   document.body.classList.remove('in-menu');
   $('#finish').hidden = true;
@@ -168,6 +189,8 @@ function startRace(opts = {}) {
 
 function showMenu() {
   race = null;
+  document.body.classList.remove('intro');
+  $('#skip').hidden = true;
   sound.raceStop();
   $('#countdown').hidden = true;
   if (lobby.players.length) { showLobby(); return; }   // online: back to the race lobby
@@ -249,6 +272,10 @@ function frame(now) {
         $('#finish-other').hidden = false;
       }
     }
+    if (race.intro < 1) {
+      race.intro = Math.min(1, (now - race.startAt) / 1000 / INTRO_FLY);
+      if (race.countdown <= 3) endIntro();   // controls back in time for 3-2-1
+    }
     sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass, race.throttle, race.steer);
     $('#lap').textContent = `Lap ${Math.min(me.lap + 1, race.track.laps)}/${race.track.laps}`;
     $('#time').textContent = fmt(race.time);
@@ -265,7 +292,7 @@ requestAnimationFrame(frame);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 
-// ---------- countdown (online races) ----------
+// ---------- countdown (after the intro flyover) ----------
 function tickCountdown() {
   // Counted on the real clock (not physics steps), so a slow device still says GO on time.
   const before = Math.ceil(race.countdown);
@@ -278,6 +305,7 @@ function tickCountdown() {
     sound.say(characterById(settings.character), 'go');
     setTimeout(() => { if (!race || race.countdown <= 0) el.hidden = true; }, 700);
   } else {
+    if (after > 3) return;   // still flying round the racers
     if (after !== before || el.hidden) { el.textContent = after; sound.tap(); }
     el.hidden = false;
   }

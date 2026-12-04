@@ -62,11 +62,18 @@ Built in small, playable steps. Each session should end with a playable, committ
       with cat ears, long hair, closed happy eyes with lashes, collar, dress, gloves with a
       triangle opening, tabby tail, chocolate ice cream held up high. Voice `catgirl`: mews and a
       loud purr (also while driving). Her original drawings are in `public/art/` and pinned to
-      their menu cards (bigger when selected). Characters can set their own portrait camera.
+      their menu cards as a tiny sticker (top right). Characters can set their own portrait camera.
       **Atlas' super track** traced from her map (`track.js`, drawing pixels × 2.2), corners
       rounded by `roundCorners()` (track `cornerRadius`), her lake (with the little "m" waves),
       bush and trees as `scenery`. Tests check the lake/bush stay off the road.
-- [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,
+- [x] **Step 2d — Race intro + polish:** every race opens with a camera flyover
+      (`introCamera()` in `render3d.js`): it starts past the start arch looking back at the
+      racers, swoops in low round your side, and lands exactly on the chase view. 6 s from
+      start to GO (`INTRO_TOTAL` in `main.js`), 3-2-1 over the last 3 s; driving buttons fade
+      in for the countdown. Solo: tap anywhere to skip to 3-2-1. Online: no skip, both devices
+      start the clock when the start message arrives, so GO stays together. Harold and
+      Filomena are louder (`voiceGain` on a character boosts its voice and its noises).
+- [ ] **Step 3 — Real race:** positions (1st/2nd), positions (1st/2nd), finish screen with both results,
       catch-up boost for whoever is behind.
 - [ ] Later ideas: items, drift + boost pads, more tracks, AI racers,
       more of the daughter's characters (same recipe: a `look` in `characters.js` + a builder in

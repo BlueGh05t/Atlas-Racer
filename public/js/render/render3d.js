@@ -530,7 +530,31 @@ export function createRenderer(canvas) {
     }
   }
 
-  // state: { track, karts, focusId }
+  // Intro flyover (state.intro goes 0 -> 1): starts out past the start line looking
+  // back at the racers, swoops in low around them, and lands exactly on the chase view.
+  const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const mix = (a, b, f) => a + (b - a) * f;
+  function introCamera(state, me, fx, fz, chasePos, chaseLook) {
+    const p = state.intro;
+    let cx = 0, cz = 0;
+    for (const k of state.karts) { cx += k.x; cz += k.y; }
+    cx /= state.karts.length; cz /= state.karts.length;
+    // Swing round on the side where your own racer is, so you get a close look at them.
+    const sx = -fz, sz = fx;
+    const side = (me.x - cx) * sx + (me.y - cz) * sz < 0 ? -1 : 1;
+    const theta = Math.PI * smooth(0, 1, p);                 // 0 = in front, PI = behind
+    const half = p < 0.5;
+    const r = half ? mix(340, 125, smooth(0, 0.5, p)) : mix(125, 120, smooth(0.5, 1, p));
+    const h = half ? mix(62, 42, smooth(0, 0.5, p)) : mix(42, 105, smooth(0.5, 1, p));
+    const ox = Math.cos(theta) * fx + Math.sin(theta) * sx * side;
+    const oz = Math.cos(theta) * fz + Math.sin(theta) * sz * side;
+    camPos.set(cx + ox * r, h, cz + oz * r);
+    // Near the end, blend onto the exact chase spot so the hand-over is seamless.
+    camPos.lerp(chasePos, smooth(0.8, 1, p));
+    camLook.set(cx, 24, cz).lerp(chaseLook, smooth(0.6, 1, p));
+  }
+
+  // state: { track, karts, focusId, intro? }
   function draw(state) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -573,14 +597,19 @@ export function createRenderer(canvas) {
       const back = 120, up = 105;
       const wantPos = new THREE.Vector3(me.x - fx * back, up, me.y - fz * back);
       const wantLook = new THREE.Vector3(me.x + fx * 210, 0, me.y + fz * 210);
-      if (!camReady) { camPos.copy(wantPos); camLook.copy(wantLook); camReady = true; }
       const t = 1 - Math.exp(-dt * 9);
-      camPos.lerp(wantPos, t);
-      camLook.lerp(wantLook, 1 - Math.exp(-dt * 12));
+      if (state.intro != null && state.intro < 1) {
+        introCamera(state, me, fx, fz, wantPos, wantLook);   // the flyover before the race
+      } else {
+        if (!camReady) { camPos.copy(wantPos); camLook.copy(wantLook); }
+        camPos.lerp(wantPos, t);
+        camLook.lerp(wantLook, 1 - Math.exp(-dt * 12));
+      }
+      camReady = true;
       camera.position.copy(camPos);
       camera.lookAt(camLook);
       // Widen the view a little at speed: feels faster.
-      const fov = 62 + Math.max(0, Math.min(1, me.speed / 500)) * 10;
+      const fov = (state.intro < 1 ? 55 : 62) + Math.max(0, Math.min(1, me.speed / 500)) * 10;
       if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * t; camera.updateProjectionMatrix(); }
     }
     world?.userData.update?.(now / 1000, dt);

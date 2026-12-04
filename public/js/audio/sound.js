@@ -126,14 +126,25 @@ export function createSound(settings) {
     },
   };
 
+  const boosts = {};
+  function boosted(name, amount) {
+    if (amount === 1) return bus[name];
+    const key = `${name}|${amount}`;
+    if (!boosts[key]) { boosts[key] = ctx.createGain(); boosts[key].gain.value = amount; boosts[key].connect(bus[name]); }
+    return boosts[key];
+  }
+
   function say(character, line, { cooldown = 0 } = {}) {
     if (!ctx || !character) return;
     const now = ctx.currentTime;
     if (cooldown && now - (lastSaid[line] || -99) < cooldown) return;
     lastSaid[line] = now;
     const kind = character.voice || (character.look?.kind === 'cat' ? 'cat' : 'human');
+    // Some characters (Harold, Filomena) are extra loud: their voice and noises go through a boost.
+    const loud = character.voiceGain || 1;
+    const voiceOut = boosted('voice', loud), fxOut = boosted('fx', loud);
     const extra = EXTRAS[kind]?.[line];
-    if (extra) extra();
+    if (extra) extra(fxOut, voiceOut);
     const seq = LINES[kind]?.[line];
     if (!seq) return;
     const base = ({ cat: 520, catgirl: 440, tree: 260 }[kind] || 330) * (character.voicePitch || 1);
@@ -146,7 +157,7 @@ export function createSound(settings) {
     const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9;
     const g2 = ctx.createGain(); g2.gain.value = 0.6;
     const env = ctx.createGain(); env.gain.value = 0;
-    o.connect(f1); o.connect(f2); f1.connect(env); f2.connect(g2); g2.connect(env); env.connect(bus.voice);
+    o.connect(f1); o.connect(f2); f1.connect(env); f2.connect(g2); g2.connect(env); env.connect(voiceOut);
 
     let t = now + 0.02;
     o.frequency.setValueAtTime(base * seq[0][2], t);
@@ -265,8 +276,8 @@ export function createSound(settings) {
 
   // Sound effects that go with a voice line (by voice, then line).
   const EXTRAS = {
-    tree: { oof: () => (Math.random() < 0.5 ? sfx.boing() : sfx.honk()), whee: () => sfx.boing(), woohoo: () => sfx.jingle(), hi: () => sfx.jingle() },
-    catgirl: { whee: () => sfx.purr(), purr: () => sfx.purr(), hi: () => sfx.purr() },
+    tree: { oof: (o) => (Math.random() < 0.5 ? sfx.boing(o) : sfx.honk(o)), whee: (o) => sfx.boing(o), woohoo: (o) => sfx.jingle(o), hi: (o) => sfx.jingle(o) },
+    catgirl: { whee: (o, v) => sfx.purr(v), purr: (o, v) => sfx.purr(v), hi: (o, v) => sfx.purr(v) },
   };
 
   const VEHICLE_SOUND = {
@@ -288,11 +299,11 @@ export function createSound(settings) {
     whoosh: () => hiss(0.45, 0.35, [600, 3000], 1.2),        // speeding up on GO
     skid: () => hiss(0.35, 0.3, [2600, 1500], 6),            // start of a hard turn
     // Harold's silly noises
-    boing: () => { tone('sine', [220, 520], 0.12, 0.5); tone('sine', [520, 180], 0.35, 0.45, 0.12); },
-    honk: () => [0, 0.16].forEach((d) => { tone('square', [330, 300], 0.13, 0.22, d); tone('sawtooth', [440, 400], 0.13, 0.12, d); }),
-    jingle: () => [1568, 1760, 2093, 1760, 2349].forEach((f, i) => { tone('triangle', f, 0.25, 0.12, i * 0.07); tone('sine', f * 2.01, 0.15, 0.05, i * 0.07); }),
+    boing: (out = bus.fx) => { tone('sine', [220, 520], 0.12, 0.5, 0, out); tone('sine', [520, 180], 0.35, 0.45, 0.12, out); },
+    honk: (out = bus.fx) => [0, 0.16].forEach((d) => { tone('square', [330, 300], 0.13, 0.22, d, out); tone('sawtooth', [440, 400], 0.13, 0.12, d, out); }),
+    jingle: (out = bus.fx) => [1568, 1760, 2093, 1760, 2349].forEach((f, i) => { tone('triangle', f, 0.25, 0.12, i * 0.07, out); tone('sine', f * 2.01, 0.15, 0.05, i * 0.07, out); }),
     // Filomena's loud happy purr: a low rumble pulsing ~22 times a second
-    purr: () => {
+    purr: (out = bus.voice) => {
       if (!ctx) return;
       const t = ctx.currentTime, len = 1.4;
       const src = ctx.createBufferSource(); src.buffer = noise;
@@ -304,7 +315,7 @@ export function createSound(settings) {
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(1.4, t + 0.15);
       env.gain.setValueAtTime(1.4, t + len - 0.3); env.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      src.connect(f); f.connect(am); am.connect(env); env.connect(bus.voice);
+      src.connect(f); f.connect(am); am.connect(env); env.connect(out);
       src.start(t, Math.random()); lfo.start(t); src.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
     },
     bubbles: () => { for (let i = 0; i < 4; i++) tone('sine', [500 + i * 180, 1400 + i * 300], 0.09, 0.18, i * 0.07); },

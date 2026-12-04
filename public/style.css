@@ -204,12 +204,21 @@ button.big.alt { background: #5c6bff; color: #fff; box-shadow: 0 5px 0 #3640b0; 
 /* Characters drawn by our young artist: the original drawing pinned to the card. */
 .char { position: relative; }
 .char .drawing {
-  position: absolute; top: -6px; right: -6px; width: 42px; height: 46px; object-fit: cover;
-  background: #fff; padding: 2px; border-radius: 3px; transform: rotate(8deg);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.35); pointer-events: none;
+  position: absolute; top: 3px; right: 3px; width: 22px; height: 24px; object-fit: cover;
+  background: #fff; padding: 1px; border-radius: 2px; transform: rotate(8deg);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.35); pointer-events: none; z-index: 2;
 }
-.char.selected .drawing { width: 64px; height: 70px; top: -14px; right: -16px; z-index: 2; }
 @media (max-height: 500px) {
-  .char .drawing { width: 30px; height: 33px; top: -4px; right: -4px; }
-  .char.selected .drawing { width: 44px; height: 48px; top: -8px; right: -10px; }
+  .char .drawing { width: 16px; height: 18px; top: 2px; right: 2px; }
 }
+}
+
+/* Intro flyover: driving buttons fade out until the 3-2-1. */
+#controls { transition: opacity 0.4s; }
+body.intro #controls { opacity: 0; }
+#skip {
+  position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 14px); transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 999px; background: rgba(0,0,0,0.35); color: #fff;
+  font-weight: 800; font-size: 18px; pointer-events: none; animation: skip-pulse 1.4s ease-in-out infinite;
+}
+@keyframes skip-pulse { 50% { opacity: 0.55; } }
