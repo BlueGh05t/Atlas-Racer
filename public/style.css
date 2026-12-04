@@ -164,3 +164,38 @@ button.big.alt { background: #5c6bff; color: #fff; box-shadow: 0 5px 0 #3640b0; 
   .row button.big { margin: 2px 0 6px; }
   .toggle { margin: 6px 0; }
 }
+
+/* ---------- vehicle + track pickers ---------- */
+.pickers { display: flex; gap: 8px 28px; justify-content: center; flex-wrap: wrap; }
+.cards { display: flex; gap: 10px; justify-content: center; }
+.card {
+  width: 104px; background: rgba(255,255,255,0.08); border: 3px solid transparent; border-radius: 18px;
+  padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; touch-action: pan-y;
+}
+.card .pic { width: 88px; height: 66px; display: grid; place-items: center; font-size: 34px; overflow: hidden; border-radius: 12px; }
+.card .pic img { width: 100%; height: 100%; object-fit: contain; }
+.card .name { font-weight: 800; font-size: 16px; }
+.card .blurb { font-size: 11px; opacity: 0.75; line-height: 1.2; }
+.card.selected { border-color: #ffe14f; background: rgba(255,225,79,0.18); }
+.card:disabled { opacity: 0.45; }
+.card:disabled.selected { opacity: 1; }
+#lobby-tracks { margin: 4px 0 10px; }
+@media (max-height: 500px) {
+  .card { width: 92px; padding: 4px 2px 6px; }
+  .card .pic { width: 76px; height: 48px; font-size: 28px; }
+  .card .name { font-size: 14px; }
+  .card .blurb { display: none; }
+  #lobby-tracks .card .pic { height: 40px; }
+}
+@media (max-height: 500px) {
+  .pickers { gap: 4px 18px; flex-wrap: nowrap; }
+  .pickers .segmented { flex-direction: column; border-radius: 18px; }
+  .pickers .segmented button { padding: 6px 14px; text-align: left; }
+}
+.row .toggle { flex-basis: 100%; }
+@media (max-height: 500px) {
+  .pick-title { display: none; }
+  .row { align-items: center; flex-wrap: nowrap; }
+  .row .toggle { flex-basis: auto; margin: 0 8px 0 0; }
+  .row .toggle .long { display: none; }
+}

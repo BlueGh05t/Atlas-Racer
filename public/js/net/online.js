@@ -28,7 +28,8 @@ export function createOnline(handlers) {
   }
 
   return {
-    create(player) { send({ t: 'create', player }); },
+    create(player, track) { send({ t: 'create', player, track }); },
+    track(id) { send({ t: 'track', id }); },
     join(code, player) { send({ t: 'join', code, player }); },
     start() { send({ t: 'start' }); },
     // Kart state: only send when connected; never queue (old positions are useless).
@@ -51,10 +52,10 @@ export function createOnline(handlers) {
 const DELAY = 110;   // ms
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createRemoteKart(id, character, difficulty) {
+export function createRemoteKart(id, character, difficulty, vehicle = 'kart') {
   const snaps = [];
   const kart = {
-    id, character, difficulty, remote: true,
+    id, character, difficulty, vehicle, remote: true,
     x: 0, y: 0, angle: 0, speed: 0, lap: 0, steerVis: 0, onGrass: false,
     finished: false, finishTime: null, ready: false,
   };
@@ -85,14 +86,16 @@ export function createRemoteKart(id, character, difficulty) {
         // No newer update yet: keep moving the way it was going, briefly.
         const last = b || a;
         const ahead = Math.max(0, Math.min(0.25, (t - last.at) / 1000));
-        kart.x = last.x + Math.cos(last.a) * last.v * ahead;
-        kart.y = last.y + Math.sin(last.a) * last.v * ahead;
+        const dir = last.m ?? last.a;   // travel direction (differs from heading while a hovercraft slides)
+        kart.x = last.x + Math.cos(dir) * last.v * ahead;
+        kart.y = last.y + Math.sin(dir) * last.v * ahead;
         kart.angle = last.a;
         kart.speed = last.v;
       }
       const latest = snaps[snaps.length - 1];
       kart.steerVis = latest.st || 0;
       kart.onGrass = !!latest.g;
+      kart.slip = latest.sl || 0;
     },
   };
 }

@@ -5,7 +5,8 @@
 export const TRACKS = {
   sunnyLoop: {
     id: 'sunnyLoop',
-    name: 'Sunny Loop',
+    name: 'Sunny Loop', icon: '☀️',
+    theme: 'sunny',
     width: 240,          // road width in world units (wide = forgiving)
     shoulder: 90,        // grass between road edge and the soft wall
     laps: 3,
@@ -15,8 +16,33 @@ export const TRACKS = {
       [1200, 1350], [650, 1250], [250, 1450], [-350, 1400],
       [-700, 950], [-650, 400], [-400, 80],
     ],
+    colors: {
+      sky: '#8fd3ff', ground: '#86d06e', shoulder: '#6cc45a', road: '#5b5f73', dash: '#cfd2dc',
+      curbA: '#ff4a5a', curbB: '#ffffff', wallA: '#4fa3ff', wallB: '#ffffff', wallTop: '#2f6fcf',
+    },
+  },
+  coralReef: {
+    id: 'coralReef',
+    name: 'Coral Reef', icon: '🐠',
+    theme: 'reef',       // underwater world: fish, bubbles, kelp, bubble helmets
+    width: 230,
+    shoulder: 90,        // sea-grass between the road and the coral walls
+    laps: 3,
+    // Twistier than Sunny Loop: an S-bend past the shipwreck on the far side.
+    points: [
+      [0, 0], [650, -80], [1250, 20], [1700, 380], [1750, 880],
+      [1450, 1200], [1180, 1500], [1200, 1950], [850, 2330], [200, 2350],
+      [-330, 2020], [-380, 1450], [-750, 1050], [-650, 400],
+    ],
+    colors: {
+      sky: '#1d7fa8', ground: '#e6cf98', shoulder: '#8fbf74', road: '#4f6f8c', dash: '#e9f6ff',
+      curbA: '#ff7a6b', curbB: '#fff1d6', wallA: '#c264ff', wallB: '#ff9ad5', wallTop: '#7f35c4',
+    },
   },
 };
+
+export const TRACK_LIST = Object.values(TRACKS);
+export const trackDef = (id) => TRACKS[id] || TRACKS.sunnyLoop;
 
 // Closed Catmull-Rom spline -> dense list of centerline points.
 function smooth(points, samplesPerSegment = 16) {

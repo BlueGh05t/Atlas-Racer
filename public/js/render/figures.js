@@ -74,6 +74,127 @@ function buildKartBody(c) {
   return g;
 }
 
+// Steering wheel + column, shared by every vehicle (the driver's hands rest on it).
+function steeringWheel(g, dark, y = 27) {
+  const sw = mesh(new THREE.TorusGeometry(6, 1.4, 8, 20), dark, 9, y, 0);
+  sw.rotation.y = Math.PI / 2; sw.rotation.x = -0.5;
+  sw.rotation.order = 'YXZ';
+  g.add(sw);
+  g.add(limb([4, y - 11, 0], [9, y - 1, 0], 1.5, dark));
+}
+
+function wheelAt(g, x, z, r, width, hubColor, list) {
+  const w = new THREE.Group();
+  w.position.set(x, r, z);
+  const tire = mesh(new THREE.CylinderGeometry(r, r, width, 18), '#1d1d24');
+  tire.rotation.x = Math.PI / 2;
+  const hub = mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, width + 0.6, 8), hubColor);
+  hub.rotation.x = Math.PI / 2;
+  w.add(tire, hub);
+  g.add(w);
+  list.push(w);
+}
+
+// ---------------------------------------------------------------- hot rod
+// Long nose, big chrome engine, fat back tyres, flames down the sides.
+function buildHotrodBody(c) {
+  const g = new THREE.Group();
+  const dark = '#22222c', chrome = '#d5d9e3';
+  g.add(mesh(new THREE.BoxGeometry(62, 9, 30), c.color, 2, 12, 0));             // floor pan
+  g.add(mesh(new THREE.BoxGeometry(36, 11, 26), c.color, 31, 20, 0));           // long hood
+  g.add(mesh(new THREE.BoxGeometry(18, 14, 34), c.color, -24, 17, 0));          // rear tub
+  g.add(mesh(new THREE.BoxGeometry(14, 18, 22), dark, -14, 24, 0));             // seat back
+  // chrome engine block sticking up through the hood, with a blower scoop
+  g.add(mesh(new THREE.BoxGeometry(14, 8, 16), chrome, 30, 29, 0));
+  g.add(mesh(new THREE.BoxGeometry(8, 7, 12), dark, 30, 36, 0));
+  g.add(mesh(new THREE.BoxGeometry(9, 3, 13), chrome, 30, 40, 0));
+  // grille + headlights
+  g.add(mesh(new THREE.BoxGeometry(3, 12, 20), chrome, 50, 19, 0));
+  for (const s of [1, -1]) g.add(sphere(3.4, '#fff6b0', 50, 25, 10 * s, 0.6, 1, 1, 0.8));
+  // side exhaust pipes running back from the engine
+  for (const s of [1, -1]) {
+    g.add(limb([38, 14, 17 * s], [-4, 12, 18.5 * s], 2.2, chrome));
+    g.add(limb([-4, 12, 18.5 * s], [-12, 12, 18.5 * s], 2.8, '#888'));
+  }
+  // flames painted along the hood sides
+  const flame = (x, y, z, len, color) => {
+    const f = mesh(new THREE.ConeGeometry(3.2, len, 3), color, x, y, z);
+    f.rotation.z = Math.PI / 2;        // point backwards (-x)
+    f.scale.z = 0.25;
+    g.add(f);
+  };
+  for (const s of [1, -1]) {
+    const z = 13.2 * s;
+    flame(36, 20, z, 26, '#ff7a1a'); flame(38, 23, z, 20, '#ff7a1a'); flame(37, 17, z, 18, '#ff7a1a');
+    flame(39, 20, z * 1.01, 15, '#ffe14f'); flame(40, 22.5, z * 1.01, 11, '#ffe14f');
+  }
+  // back end (what you see most while racing): tail-lights, big chrome exhaust tips, flames
+  for (const s of [1, -1]) {
+    g.add(mesh(new THREE.BoxGeometry(2, 5, 7), '#ff3a3a', -33.5, 20, 12 * s, 0.7));
+    const tip = mesh(new THREE.CylinderGeometry(3.4, 2.6, 10, 10), chrome, -36, 11, 8 * s);
+    tip.rotation.z = Math.PI / 2 + 0.25;
+    g.add(tip);
+    for (const [y, len, color] of [[16, 20, '#ff7a1a'], [20, 16, '#ff7a1a'], [17.5, 11, '#ffe14f']]) {
+      const f = mesh(new THREE.ConeGeometry(2.8, len, 3), color, -24, y, 17.3 * s);
+      f.rotation.z = Math.PI / 2; f.scale.z = 0.25;
+      g.add(f);
+    }
+  }
+  g.add(mesh(new THREE.BoxGeometry(3, 4, 26), chrome, -33.5, 13, 0));     // rear bumper
+  steeringWheel(g, dark, 28);
+  const wheels = [];
+  for (const s of [1, -1]) {
+    wheelAt(g, 38, 17 * s, 6.5, 6, chrome, wheels);     // skinny front wheels
+    wheelAt(g, -22, 23 * s, 12, 13, chrome, wheels);    // fat back tyres
+  }
+  g.userData.wheels = wheels;
+  return g;
+}
+
+// ---------------------------------------------------------------- hovercraft
+// Rubber air cushion, rounded deck, big spinning fan at the back.
+function buildHoverBody(c) {
+  const g = new THREE.Group();
+  const dark = '#22222c';
+  const oval = (rx, h, rz, color, y) => {
+    const m = mesh(new THREE.CylinderGeometry(1, 1, h, 28), color, 0, y, 0);
+    m.scale.set(rx, 1, rz);
+    return m;
+  };
+  const skirt = oval(38, 9, 25, '#2b2b36', 5);                 // air cushion
+  g.add(skirt);
+  g.add(oval(39, 2.5, 26, c.trim, 10));                         // trim band
+  g.add(oval(35, 6, 22, c.color, 13));                          // deck
+  g.add(sphere(14, c.color, 26, 13, 0, 1, 0.45, 1.3));          // rounded nose
+  g.add(sphere(5, '#9ff4ff', 34, 18, 0, 1, 0.6, 1.6, 0.5));     // glowing nose light
+  g.add(mesh(new THREE.BoxGeometry(14, 18, 22), dark, -14, 24, 0));   // seat back
+  steeringWheel(g, dark, 28);
+  // fan duct + spinning blades
+  const duct = new THREE.Group();
+  duct.position.set(-34, 27, 0);
+  const ring = mesh(new THREE.TorusGeometry(12, 2.4, 8, 28), c.trim);
+  ring.rotation.y = Math.PI / 2;
+  duct.add(ring);
+  const fan = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const blade = mesh(new THREE.BoxGeometry(1.2, 10.5, 4), '#e8e8ee', 0, 5.3, 0);
+    const arm = new THREE.Group(); arm.add(blade); arm.rotation.x = (i / 4) * Math.PI * 2;
+    blade.rotation.y = 0.5;
+    fan.add(arm);
+  }
+  fan.add(sphere(3, dark, 0, 0, 0));
+  duct.add(fan);
+  for (const s of [1, -1]) duct.add(limb([4, -2, 8 * s], [12, -15, 8 * s], 1.6, dark));   // struts to the deck
+  g.add(duct);
+  for (const s of [1, -1]) g.add(mesh(new THREE.BoxGeometry(7, 13, 1.5), c.color, -42, 27, 6 * s));   // rudders
+  g.userData.wheels = [];
+  g.userData.fan = fan;
+  g.userData.skirt = skirt;
+  return g;
+}
+
+const BODIES = { kart: buildKartBody, hotrod: buildHotrodBody, hover: buildHoverBody };
+
 // ---------------------------------------------------------------- humans
 function buildHuman(L) {
   const g = new THREE.Group();
@@ -175,7 +296,7 @@ function buildHuman(L) {
     crown.position.set(HX - 1, HY + 12.5, 0); crown.rotation.z = -0.2;
     g.add(crown);
   }
-  g.userData.head = HY;
+  g.userData.head = [HX, HY, 20];
   return g;
 }
 
@@ -216,44 +337,75 @@ function buildCat(L) {
     g.add(sphere(L.fluffy ? 4 - t : 3 - t * 0.8, i > 6 && L.patch !== fur ? L.patch : fur,
       -22 - Math.sin(t * 2) * 6, 20 + t * 30, Math.sin(t * 3) * 4));
   }
-  g.userData.head = HY;
+  g.userData.head = [HX, HY + 3, 21];
+  return g;
+}
+
+// A clear round "fishbowl" helmet for the underwater track.
+const glass = new THREE.MeshPhongMaterial({
+  color: '#cfefff', transparent: true, opacity: 0.28, shininess: 120, specular: '#ffffff', depthWrite: false,
+});
+function buildHelmet([x, y, r]) {
+  const g = new THREE.Group();
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), glass);
+  bowl.position.set(x, y, 0);
+  bowl.renderOrder = 2;
+  g.add(bowl);
+  g.add(mesh(new THREE.TorusGeometry(r * 0.62, 2.2, 8, 20), '#d5d9e3', x, y - r * 0.78, 0).rotateX(Math.PI / 2));   // collar
+  g.add(sphere(2.2, '#ffffff', x + r * 0.45, y + r * 0.6, -r * 0.4, 1, 1, 1, 0.9));   // shine
   return g;
 }
 
 // ---------------------------------------------------------------- public
-export function buildRacer(character) {
+// vehicle: 'kart' | 'hotrod' | 'hover'. helmet: add an underwater bubble helmet.
+export function buildRacer(character, { vehicle = 'kart', helmet = false } = {}) {
   const root = new THREE.Group();
-  const kart = buildKartBody(character);
+  const body = (BODIES[vehicle] || buildKartBody)(character);
   const driver = character.look.kind === 'cat' ? buildCat(character.look) : buildHuman(character.look);
-  root.add(kart, driver);
-  root.userData = { wheels: kart.userData.wheels, driver };
+  if (helmet) driver.add(buildHelmet(driver.userData.head));
+  root.add(body, driver);
+  root.userData = { wheels: body.userData.wheels, fan: body.userData.fan, driver, hover: vehicle === 'hover' };
   return root;
 }
 
-// Render a little portrait of each racer for the menu. Returns { id: dataURL }.
-export function renderPortraits(characters, size = 192) {
-  const out = {};
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  } catch { return out; }
+// Little pictures for the menu, rendered once with a small offscreen renderer.
+let studio = null;
+function getStudio(size) {
+  if (studio) return studio;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.2));
   const sun = new THREE.DirectionalLight('#ffffff', 1.6);
   sun.position.set(60, 100, 50);
   scene.add(sun);
-  const cam = new THREE.PerspectiveCamera(30, 1, 1, 1000);
-  cam.position.set(88, 66, 46);
-  cam.lookAt(-4, 44, 0);
-  for (const c of characters) {
-    const r = buildRacer(c);
-    scene.add(r);
-    renderer.render(scene, cam);
-    out[c.id] = renderer.domElement.toDataURL('image/png');
-    scene.remove(r);
-  }
-  renderer.dispose();
-  renderer.forceContextLoss();
+  studio = { renderer, scene, cam: new THREE.PerspectiveCamera(30, 1, 1, 1000) };
+  return studio;
+}
+function snapshot(obj, camPos, look, size) {
+  const { renderer, scene, cam } = getStudio(size);
+  cam.position.set(...camPos);
+  cam.lookAt(...look);
+  scene.add(obj);
+  renderer.render(scene, cam);
+  scene.remove(obj);
+  return renderer.domElement.toDataURL('image/png');
+}
+
+// Portrait of each racer (head and shoulders, in a kart). Returns { id: dataURL }.
+export function renderPortraits(characters, size = 192) {
+  const out = {};
+  try {
+    for (const c of characters) out[c.id] = snapshot(buildRacer(c), [88, 66, 46], [-4, 44, 0], size);
+  } catch { /* no WebGL: the menu falls back to emoji */ }
+  return out;
+}
+
+// Each vehicle with the chosen character driving it. Returns { vehicleId: dataURL }.
+export function renderVehiclePortraits(vehicles, character, size = 192) {
+  const out = {};
+  try {
+    for (const v of vehicles) out[v.id] = snapshot(buildRacer(character, { vehicle: v.id }), [150, 95, 175], [0, 22, 0], size);
+  } catch { /* emoji fallback */ }
   return out;
 }

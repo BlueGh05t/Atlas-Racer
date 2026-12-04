@@ -49,22 +49,22 @@ export function createRenderer(canvas) {
     ctx.lineJoin = 'round';
     // Soft wall (bumper) line.
     pathCenter(track);
-    ctx.strokeStyle = '#3f8f3a';
+    ctx.strokeStyle = track.colors.wallTop;
     ctx.lineWidth = track.width + track.shoulder * 2 + 24;
     ctx.stroke();
-    ctx.strokeStyle = '#6cc45a';        // grass shoulder
+    ctx.strokeStyle = track.colors.shoulder;   // grass shoulder
     ctx.lineWidth = track.width + track.shoulder * 2;
     ctx.stroke();
     // Curbs: red/white dashes just outside the road.
     ctx.lineWidth = track.width + 24;
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = track.colors.curbB;
     ctx.stroke();
     ctx.setLineDash([40, 40]);
-    ctx.strokeStyle = '#ff4a5a';
+    ctx.strokeStyle = track.colors.curbA;
     ctx.stroke();
     ctx.setLineDash([]);
     // Road.
-    ctx.strokeStyle = '#5b5f73';
+    ctx.strokeStyle = track.colors.road;
     ctx.lineWidth = track.width;
     ctx.stroke();
     // Center dashes.
@@ -163,7 +163,7 @@ export function createRenderer(canvas) {
     const me = state.karts.find((k) => k.id === state.focusId) || state.karts[0];
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#8fd977';
+    ctx.fillStyle = state.track.colors.ground;
     ctx.fillRect(0, 0, w, h);
 
     // Camera: follow the kart, rotate so it always points up, look ahead a bit.

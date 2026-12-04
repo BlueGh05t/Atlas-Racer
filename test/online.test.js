@@ -39,7 +39,7 @@ async function client() {
 
 test('create, join, start and relay between two players', async () => {
   const a = await client(), b = await client();
-  a.send({ t: 'create', player: { character: 'hana', difficulty: 'hard' } });
+  a.send({ t: 'create', player: { character: 'hana', difficulty: 'hard', vehicle: 'hover' }, track: 'coralReef' });
   const lobbyA = await a.next('lobby');
   assert.match(lobbyA.code, /^[A-HJ-NP-Z]{4}$/);
   assert.equal(lobbyA.you, 0);
@@ -47,12 +47,23 @@ test('create, join, start and relay between two players', async () => {
   b.send({ t: 'join', code: lobbyA.code.toLowerCase(), player: { character: 'mochi', difficulty: 'easy' } });
   const lobbyB = await b.next('lobby');
   assert.equal(lobbyB.you, 1);
-  assert.deepEqual(lobbyB.players.map((p) => [p.character, p.difficulty]), [['hana', 'hard'], ['mochi', 'easy']]);
+  assert.deepEqual(lobbyB.players.map((p) => [p.character, p.difficulty, p.vehicle]), [['hana', 'hard', 'hover'], ['mochi', 'easy', 'kart']]);
+  assert.equal(lobbyB.track, 'coralReef');
   assert.equal((await a.next('lobby')).players.length, 2);
+
+  // Only the host can change the track; both see the change.
+  b.send({ t: 'track', id: 'sunnyLoop' });
+  a.send({ t: 'track', id: 'sunnyLoop' });
+  assert.equal((await b.next('lobby')).track, 'sunnyLoop');
+  assert.equal((await a.next('lobby')).track, 'sunnyLoop');
+  a.send({ t: 'track', id: 'coralReef' });
+  await a.next('lobby'); await b.next('lobby');
 
   b.send({ t: 'start' });                       // guest can't start
   a.send({ t: 'start' });
-  assert.equal((await a.next('start')).slot, 0);
+  const startA = await a.next('start');
+  assert.equal(startA.slot, 0);
+  assert.equal(startA.track, 'coralReef');
   assert.equal((await b.next('start')).slot, 1);
 
   a.send({ t: 's', x: 10, y: 20, a: 0.5, v: 300, lap: 0 });

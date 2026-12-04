@@ -40,14 +40,28 @@ Built in small, playable steps. Each session should end with a playable, committ
       connection; ☰ or "Race again" returns to the lobby. Finish screen shows the other's time.
       Tested with two emulated devices (iPad + iPhone) in Chromium; still to confirm on real
       Safari on Render. Not yet: reconnect after the iPad sleeps (you rejoin with a new code).
+- [x] **Step 2b — Vehicles + Coral Reef:** pick a vehicle and a track in the menu (saved).
+      *Vehicles* (`game/vehicles.js`, multipliers on top of difficulty; big differences by design):
+      **Kart** all-rounder; **Hot Rod** ~20% faster top speed but slow to pick up speed, turns
+      wider the faster it goes, hates grass; **Hovercraft** keeps its speed on grass/sand and
+      slides through turns (travel direction lags where it points). Robot tests: with clean
+      driving Hot Rod > Kart > Hovercraft; with sloppy button-steering the Hovercraft is easiest.
+      3D models in `figures.js` (spinning fan, chrome engine + flames). Own engine sounds.
+      *Coral Reef* (`track.js`, twistier, S-bend by a shipwreck): underwater world in
+      `render3d.js` — coral, swaying kelp, fish schools, rising bubbles, light rays, treasure
+      chest, bubble helmets on racers; its own dreamy music loop + bubble sounds (`sound.js`).
+      Track colours are data (`colors`), used by 3D, 2D and the menu thumbnails.
+      Online: each player's vehicle is shown; the host picks the track in the lobby.
+      Online countdown now runs on the real clock (a slow device used to say GO late).
 - [ ] **Step 3 — Real race:** countdown, positions (1st/2nd), finish screen with both results,
       catch-up boost for whoever is behind.
-- [ ] Later ideas: items, drift + boost pads, more tracks, sounds/music, AI racers,
-      daughter's drawings as characters, 3D view.
+- [ ] Later ideas: items, drift + boost pads, more tracks, AI racers,
+      daughter's drawings as characters. Adding a track = a `TRACKS` entry (points + colors +
+      theme); a new theme also needs a `build<Theme>` scenery function in `render3d.js`.
 
 ## Layout
 - `server.js` — tiny Node web server + multiplayer rooms (only dependency: `ws`).
-- `public/js/game/` — track geometry, physics, characters (pure logic, tested in `test/`).
+- `public/js/game/` — tracks (data + geometry), physics, characters, vehicles (pure logic, tested in `test/`).
 - `public/js/render/render3d.js` — 3D world + chase camera. `figures.js` — kart/character models.
 - `public/js/render/minimap.js` — mini-map. `render2d.js` — old top-down view (`?view=2d`).
 - `public/js/input/controls.js` — on-screen buttons + keyboard.

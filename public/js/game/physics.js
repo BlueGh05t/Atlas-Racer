@@ -3,6 +3,7 @@
 // (important later for online play).
 
 import { locate } from './track.js';
+import { vehicleById } from './vehicles.js';
 
 export const DIFFICULTY = {
   easy: {
@@ -24,10 +25,26 @@ export const DIFFICULTY = {
   },
 };
 
-export function createKart({ id, character, difficulty, x, y, angle }) {
+// Difficulty + vehicle combined into the numbers the physics uses.
+export function statsFor(difficulty, vehicle) {
+  const d = DIFFICULTY[difficulty] || DIFFICULTY.easy;
+  const v = vehicleById(vehicle);
   return {
-    id, character, difficulty,
+    maxSpeed: d.maxSpeed * v.speed,
+    accel: d.accel * v.accel,
+    turnRate: d.turnRate * v.turn,
+    grassSpeed: Math.min(1, d.grassSpeed * v.grass),
+    wallKeep: Math.min(0.9, d.wallKeep * v.wall),
+    assist: d.assist,
+    speedTurn: v.speedTurn, slide: v.slide, coast: v.coast,
+  };
+}
+
+export function createKart({ id, character, difficulty, vehicle = 'kart', x, y, angle }) {
+  return {
+    id, character, difficulty, vehicle,
     x, y, angle, speed: 0,
+    moveAngle: angle,      // direction of travel (differs from `angle` while sliding)
     lap: 0, finished: false,
     progress: 0, lastProgress: null, halfwayReached: false,
     onGrass: false, hitWall: 0,
@@ -38,7 +55,7 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // input: { steer: -1..1, gas: 0..1, brake: 0..1 }
 export function stepKart(k, input, track, dt) {
-  const d = DIFFICULTY[k.difficulty] || DIFFICULTY.easy;
+  const d = k.stats || (k.stats = statsFor(k.difficulty, k.vehicle));
   const where = locate(track, k.x, k.y);
   const edge = track.halfWidth;
   const off = Math.abs(where.offset);
@@ -56,14 +73,15 @@ export function stepKart(k, input, track, dt) {
   } else if (input.gas > 0 && k.speed < target) {
     k.speed = Math.min(target, k.speed + d.accel * (k.speed < 0 ? 2 : 1) * dt);
   } else {
-    k.speed -= k.speed * 0.9 * dt;                                                   // coast
+    k.speed -= k.speed * 0.9 * d.coast * dt;                                         // coast
     if (k.speed > top) k.speed = Math.max(top, k.speed - d.accel * 2 * dt);          // ease down on grass
   }
   k.steerVis = input.steer;
 
   // --- steering (needs some speed to turn, like a real kart) ---
   const grip = Math.min(1, Math.abs(k.speed) / 160) * Math.sign(k.speed);
-  k.angle += input.steer * d.turnRate * grip * dt;
+  const fastTurn = 1 - d.speedTurn * Math.min(1, Math.abs(k.speed) / d.maxSpeed);  // hot rod: wide turns at speed
+  k.angle += input.steer * d.turnRate * grip * fastTurn * dt;
 
   // --- steering assist: when drifting off the road and not steering, ease back toward it ---
   const heading = Math.atan2(where.ty, where.tx);
@@ -77,8 +95,13 @@ export function stepKart(k, input, track, dt) {
   k.angle = wrapAngle(k.angle);
 
   // --- move ---
-  k.x += Math.cos(k.angle) * k.speed * dt;
-  k.y += Math.sin(k.angle) * k.speed * dt;
+  // Grippy vehicles go where they point; the hovercraft's travel direction
+  // only slowly catches up, so it slides wide through turns.
+  if (k.moveAngle === undefined || d.slide === Infinity) k.moveAngle = k.angle;
+  else k.moveAngle = wrapAngle(k.moveAngle + wrapAngle(k.angle - k.moveAngle) * Math.min(1, d.slide * dt));
+  k.slip = wrapAngle(k.angle - k.moveAngle);
+  k.x += Math.cos(k.moveAngle) * k.speed * dt;
+  k.y += Math.sin(k.moveAngle) * k.speed * dt;
 
   // --- soft wall at the outer edge of the grass ---
   const wall = edge + track.shoulder;
@@ -92,6 +115,7 @@ export function stepKart(k, input, track, dt) {
     // Turn the kart to slide along the wall instead of sticking into it.
     const along = Math.atan2(after.ty, after.tx) + (Math.cos(k.angle - Math.atan2(after.ty, after.tx)) > 0 ? 0 : Math.PI);
     k.angle = wrapAngle(k.angle + wrapAngle(along - k.angle) * 0.5);
+    k.moveAngle = wrapAngle(k.moveAngle + wrapAngle(along - k.moveAngle) * 0.7);
     k.hitWall = 0.25;
   }
   if (k.hitWall > 0) k.hitWall -= dt;

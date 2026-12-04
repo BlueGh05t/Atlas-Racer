@@ -15,6 +15,7 @@ const MIX = {
 export function createSound(settings) {
   let ctx = null, master, bus = {};
   let loops = null, musicTimer = null, noise = null;
+  let vehicle = 'kart', song = 'sunny';
   const lastSaid = {};
 
   function init() {
@@ -205,13 +206,23 @@ export function createSound(settings) {
     const t = ctx.currentTime, f = Math.max(0, Math.min(1.2, Math.abs(speedFrac)));
     const roar = throttle >= 1 ? 1 : 0;
     const e = loops.engine;
-    const base = 36 + f * 62 + roar * 6;
+    // Hot rod: deep V8 rumble. Hovercraft: higher fan whine. Kart: in between.
+    const V = VEHICLE_SOUND[vehicle] || VEHICLE_SOUND.kart;
+    const base = (36 + f * 62 + roar * 6) * V.pitch;
     e.o1.frequency.setTargetAtTime(base, t, 0.12);
     e.o2.frequency.setTargetAtTime(base * 1.5 + 1.5, t, 0.12);
     e.sub.frequency.setTargetAtTime(base / 2, t, 0.12);
-    e.lfo.frequency.setTargetAtTime(base / 4, t, 0.12);
-    e.filter.frequency.setTargetAtTime(260 + f * 700 + roar * 500, t, 0.15);
-    e.gain.gain.setTargetAtTime(0.06 + f * 0.05 + roar * 0.04, t, 0.15);
+    e.lfo.frequency.setTargetAtTime((base / 4) * V.chug, t, 0.12);
+    e.filter.frequency.setTargetAtTime((260 + f * 700 + roar * 500) * V.bright, t, 0.15);
+    e.gain.gain.setTargetAtTime((0.06 + f * 0.05 + roar * 0.04) * V.loud, t, 0.15);
+    if (!V.tires) {
+      // No wheels: an airy rush instead of tyre sounds.
+      loops.roll.filter.frequency.setTargetAtTime(700 + f * 1400, t, 0.1);
+      loops.roll.gain.gain.setTargetAtTime(0.2 * f + 0.05, t, 0.1);
+      loops.grass.gain.gain.setTargetAtTime(0, t, 0.05);
+      loops.squeal.gain.gain.setTargetAtTime(0, t, 0.05);
+      return;
+    }
 
     // Wheels: rolling hum rises with speed (quieter on grass, where the rumble takes over).
     loops.roll.filter.frequency.setTargetAtTime(150 + f * 500, t, 0.1);
@@ -222,6 +233,12 @@ export function createSound(settings) {
     loops.squeal.gain.gain.setTargetAtTime(0.12 * turn, t, turn ? 0.08 : 0.04);
     loops.squeal.filter.frequency.setTargetAtTime(1900 + f * 700, t, 0.1);
   }
+
+  const VEHICLE_SOUND = {
+    kart:   { pitch: 1, chug: 1, bright: 1, loud: 1, tires: true },
+    hotrod: { pitch: 0.72, chug: 0.6, bright: 0.85, loud: 1.5, tires: true },
+    hover:  { pitch: 1.9, chug: 3, bright: 1.6, loud: 0.7, tires: false },
+  };
 
   // ---------- one-shot effects ----------
   const sfx = {
@@ -235,10 +252,11 @@ export function createSound(settings) {
     },
     whoosh: () => hiss(0.45, 0.35, [600, 3000], 1.2),        // speeding up on GO
     skid: () => hiss(0.35, 0.3, [2600, 1500], 6),            // start of a hard turn
+    bubbles: () => { for (let i = 0; i < 4; i++) tone('sine', [500 + i * 180, 1400 + i * 300], 0.09, 0.18, i * 0.07); },
   };
 
-  // ---------- background music: an original 2-part loop ----------
-  const BPM = 128, STEP = 60 / BPM / 2;     // eighth notes
+  // ---------- background music: original loops, one per world ----------
+  let STEP = 60 / 128 / 2;                  // eighth notes (set per song)
   const N = (s) => 440 * Math.pow(2, (s - 69) / 12);
   // MIDI numbers, 0 = rest. Part A and part B, 32 steps (4 bars) each.
   const melody = [
@@ -251,7 +269,43 @@ export function createSound(settings) {
   const chords = [[48], [53], [55], [48], [48], [53], [55], [48], [53], [48], [57, 'm'], [55], [53], [48], [55], [55]];
   let step = 0, nextTime = 0;
 
-  function musicStep(i, d) {
+  // "Coral Reef": slow, dreamy and bubbly. F major pentatonic, echoing melody.
+  const reefMelody = [
+    69, 0, 0, 72, 74, 0, 72, 0, 69, 0, 67, 0, 65, 0, 0, 0,
+    67, 0, 69, 0, 72, 0, 0, 74, 77, 0, 74, 0, 72, 0, 0, 0,
+    74, 0, 0, 77, 79, 0, 77, 0, 74, 0, 72, 0, 69, 0, 72, 0,
+    74, 0, 72, 69, 67, 0, 0, 65, 67, 0, 0, 0, 0, 0, 0, 0,
+  ];
+  const reefChords = [[53], [50, 'm'], [46], [48], [53], [50, 'm'], [46], [48]];
+  function reefStep(i, d) {
+    const bar = Math.floor(i / 8) % 8, inBar = i % 8;
+    const [root, kind] = reefChords[bar];
+    const third = kind === 'm' ? 3 : 4;
+    const m = bus.music;
+    if (reefMelody[i]) {
+      tone('sine', N(reefMelody[i]), STEP * 2.2, 0.12, d, m);
+      tone('triangle', N(reefMelody[i] + 12), STEP * 0.8, 0.025, d, m);
+      tone('sine', N(reefMelody[i]), STEP * 1.5, 0.04, d + STEP * 3, m);          // echo
+    }
+    if (inBar === 0) {                                                             // soft pad chord
+      for (const n of [0, third, 7]) tone('sine', N(root + 12 + n), STEP * 7.5, 0.035, d, m);
+    }
+    if (inBar === 0 || inBar === 5) tone('sine', N(root - 12 + (inBar === 5 ? 7 : 0)), STEP * 2.5, 0.28, d, m);   // bass
+    if (inBar === 0) tone('sine', [110, 40], 0.2, 0.35, d, m);                     // soft kick
+    if (inBar === 3 || (inBar === 7 && bar % 2)) {                                 // bubble plinks
+      const b = 900 + ((i * 37) % 5) * 160;
+      tone('sine', [b, b * 1.9], 0.07, 0.06, d, m);
+      tone('sine', [b * 1.3, b * 2.4], 0.06, 0.04, d + 0.06, m);
+    }
+    hiss(0.04, inBar % 2 ? 0.025 : 0.04, 6000, 1, d, m, 'highpass');             // shaker
+  }
+
+  const SONGS = {
+    sunny: { bpm: 128, length: 64, step: (i, d) => sunnyStep(i, d) },
+    reef: { bpm: 96, length: 64, step: reefStep },
+  };
+
+  function sunnyStep(i, d) {
     const bar = Math.floor(i / 8) % 16, inBar = i % 8;
     const [root, kind] = chords[bar];
     const third = kind === 'm' ? 3 : 4;
@@ -273,10 +327,12 @@ export function createSound(settings) {
 
   function startMusic() {
     if (!ctx || musicTimer) return;
+    const S = SONGS[song] || SONGS.sunny;
+    STEP = 60 / S.bpm / 2;
     step = 0; nextTime = ctx.currentTime + 0.1;
     musicTimer = setInterval(() => {
       while (nextTime < ctx.currentTime + 0.2) {
-        musicStep(step % melody.length, nextTime - ctx.currentTime);
+        S.step(step % S.length, nextTime - ctx.currentTime);
         step++; nextTime += STEP;
       }
     }, 50);
@@ -293,6 +349,8 @@ export function createSound(settings) {
       for (const g of [loops.engine.gain, loops.roll.gain, loops.squeal.gain, loops.grass.gain]) g.gain.setTargetAtTime(0, t, 0.3);
       stopMusic();
     },
+    // Which music + engine sound to use for the next race.
+    setRace({ theme, vehicle: v }) { song = SONGS[theme] ? theme : 'sunny'; vehicle = v || 'kart'; },
     updateKart,
     applySettings,
     say,

@@ -1,6 +1,7 @@
 // Wires menu, game loop, controls and renderer together.
 
-import { TRACKS, buildTrack, gridSlot } from './game/track.js';
+import { TRACK_LIST, trackDef, buildTrack, gridSlot } from './game/track.js';
+import { VEHICLES } from './game/vehicles.js';
 import { createKart, stepKart, bumpKart, DIFFICULTY } from './game/physics.js';
 import { CHARACTERS, characterById } from './game/characters.js';
 import { createMinimap } from './render/minimap.js';
@@ -11,15 +12,51 @@ import { createOnline, createRemoteKart } from './net/online.js';
 const $ = (s) => document.querySelector(s);
 
 // ---------- saved settings (best effort; works without storage) ----------
-const settings = { character: 'sora', difficulty: 'easy', autoGas: true, sound: true, music: true };
+const settings = { character: 'sora', difficulty: 'easy', vehicle: 'kart', track: 'sunnyLoop', autoGas: true, sound: true, music: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('atlas-settings') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('atlas-settings', JSON.stringify(settings)); } catch {} };
 
 // ---------- menu ----------
 // Online lobby state (filled in by server messages; empty when playing alone).
-const lobby = { code: null, you: 0, players: [] };
+const lobby = { code: null, you: 0, players: [], track: null };
 const charGrid = $('#characters');
-let portraits = {};
+let portraits = {}, vehiclePics = {}, drawVehicles = null;
+
+// A little top-down picture of a track in its own colours (for the pickers).
+const trackPics = {};
+function trackPic(def) {
+  if (trackPics[def.id]) return trackPics[def.id];
+  const t = buildTrack(def), C = def.colors;
+  const cv = document.createElement('canvas'); cv.width = 176; cv.height = 132;
+  const g = cv.getContext('2d');
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of t.center) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  const pad = t.halfWidth + 60, s = Math.min(176 / (maxX - minX + pad * 2), 132 / (maxY - minY + pad * 2));
+  const X = (x) => 88 + (x - (minX + maxX) / 2) * s, Y = (y) => 66 + (y - (minY + maxY) / 2) * s;
+  g.fillStyle = C.ground; g.beginPath(); g.roundRect?.(0, 0, 176, 132, 18); g.fill();
+  g.beginPath(); t.center.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.closePath();
+  g.lineJoin = 'round';
+  g.strokeStyle = C.curbA; g.lineWidth = t.width * s + 6; g.stroke();
+  g.strokeStyle = C.road; g.lineWidth = t.width * s; g.stroke();
+  g.font = '30px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(def.icon, X((minX + maxX) / 2), Y((minY + maxY) / 2));
+  return (trackPics[def.id] = cv.toDataURL());
+}
+
+// Builds a row of picture cards. items: [{id, name, pic, blurb}]
+function cardRow(el, items, selected, onPick, { disabled = false } = {}) {
+  el.innerHTML = '';
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.className = 'card' + (it.id === selected ? ' selected' : '');
+    b.disabled = disabled;
+    b.innerHTML = `<span class="pic">${it.pic ? `<img src="${it.pic}" alt="">` : it.icon}</span>` +
+      `<span class="name">${it.name}</span>${it.blurb ? `<span class="blurb">${it.blurb}</span>` : ''}`;
+    b.onclick = () => onPick(it.id);
+    el.appendChild(b);
+  }
+}
+const trackItems = () => TRACK_LIST.map((d) => ({ id: d.id, name: d.name, icon: d.icon, pic: trackPic(d) }));
 function renderMenu() {
   charGrid.innerHTML = '';
   for (const c of CHARACTERS) {
@@ -28,9 +65,19 @@ function renderMenu() {
     b.style.setProperty('--kart', c.color);
     const face = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : c.icon;
     b.innerHTML = `<span class="icon">${face}</span><span class="name">${c.name}</span><span class="blurb">${c.blurb}</span>`;
-    b.onclick = () => { settings.character = c.id; save(); renderMenu(); sound.unlock(); sound.say(c, 'hi'); };
+    b.onclick = () => {
+      settings.character = c.id; save();
+      if (drawVehicles) vehiclePics = drawVehicles(VEHICLES, c);   // show them driving each vehicle
+      renderMenu(); sound.unlock(); sound.say(c, 'hi');
+    };
     charGrid.appendChild(b);
   }
+  cardRow($('#vehicles'), VEHICLES.map((v) => ({ ...v, pic: vehiclePics[v.id] })), settings.vehicle, (id) => {
+    settings.vehicle = id; save(); renderMenu(); sound.unlock(); sound.tap();
+  });
+  cardRow($('#tracks'), trackItems(), settings.track, (id) => {
+    settings.track = id; save(); renderMenu(); sound.unlock(); sound.tap();
+  });
   if (lobby.players.length) renderLobby();
   for (const b of document.querySelectorAll('#difficulty button')) {
     b.classList.toggle('selected', b.dataset.value === settings.difficulty);
@@ -47,11 +94,13 @@ let renderer;
 async function loadRenderer() {
   if (!want2D) {
     try {
-      const [{ createRenderer }, { renderPortraits }] = await Promise.all([
+      const [{ createRenderer }, { renderPortraits, renderVehiclePortraits }] = await Promise.all([
         import('./render/render3d.js'), import('./render/figures.js'),
       ]);
       renderer = createRenderer($('#game'));
       portraits = renderPortraits(CHARACTERS);
+      drawVehicles = renderVehiclePortraits;
+      vehiclePics = drawVehicles(VEHICLES, characterById(settings.character));
       renderMenu();
       return;
     } catch (err) {
@@ -64,7 +113,8 @@ async function loadRenderer() {
 const rendererReady = loadRenderer();
 
 // ---------- game ----------
-const track = buildTrack(TRACKS.sunnyLoop);
+const builtTracks = {};
+const getTrack = (id) => builtTracks[trackDef(id).id] || (builtTracks[trackDef(id).id] = buildTrack(trackDef(id)));
 const minimap = createMinimap($('#minimap'));
 const sound = createSound(settings);
 
@@ -78,21 +128,23 @@ paintSoundButtons();
 const controls = createControls($('#controls'));
 let race = null;
 
-// opts.slot: grid position. opts.rival: the other player (online only).
+// opts.slot: grid position. opts.rival: the other player (online only). opts.track: track id.
 function startRace(opts = {}) {
+  const track = getTrack(opts.track || settings.track);
   const g = gridSlot(track, opts.slot || 0);
   race = {
     track,
-    karts: [createKart({ id: 'me', character: settings.character, difficulty: settings.difficulty, ...g })],
+    karts: [createKart({ id: 'me', character: settings.character, difficulty: settings.difficulty, vehicle: settings.vehicle, ...g })],
     focusId: 'me',
     time: 0,
     done: false,
     countdown: opts.rival ? 3 : 0,   // online races start together after 3-2-1
+    goAt: performance.now() + 3000,
     steps: 0,
     remote: null,
   };
   if (opts.rival) {
-    race.remote = createRemoteKart('them', opts.rival.character, opts.rival.difficulty);
+    race.remote = createRemoteKart('them', opts.rival.character, opts.rival.difficulty, opts.rival.vehicle);
     Object.assign(race.remote.kart, gridSlot(track, opts.slot === 0 ? 1 : 0));
     race.remote.name = characterById(opts.rival.character).name;
     race.karts.push(race.remote.kart);
@@ -102,7 +154,9 @@ function startRace(opts = {}) {
   $('#countdown').hidden = true;
   controls.setAutoGas(settings.autoGas);
   controls.reset();
+  sound.setRace({ theme: track.theme, vehicle: settings.vehicle });
   sound.raceStart();
+  race.nextBubbles = 2;
   if (!race.countdown) sound.say(characterById(settings.character), 'go');
   $('#menu').hidden = true;
   document.body.classList.remove('in-menu');
@@ -124,9 +178,9 @@ function showMenu() {
 }
 
 // unlock() must run directly inside the tap for iOS to allow sound.
-$('#start').onclick = () => { sound.unlock(); rendererReady.then(startRace); };
+$('#start').onclick = () => { sound.unlock(); rendererReady.then(() => startRace()); };
 $('#pause').onclick = showMenu;
-$('#again').onclick = () => (lobby.players.length ? showMenu() : startRace());
+$('#again').onclick = () => (lobby.players.length ? showMenu() : startRace({ track: race?.track.id }));
 $('#tomenu').onclick = showMenu;
 
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -145,6 +199,7 @@ function frame(now) {
       const input = race.done ? { steer: 0, gas: 0, brake: 1 }
         : race.countdown > 0 ? { steer: 0, gas: 0, brake: 0 } : controls.read();
       const lapBefore = me.lap, wallBefore = me.hitWall > 0, grassBefore = me.onGrass;
+      const track = race.track;
       stepKart(me, input, track, STEP);
       if (race.remote?.kart.ready) {
         const touching = bumpKart(me, race.remote.kart, STEP);
@@ -161,6 +216,8 @@ function frame(now) {
       race.throttle = input.gas;
       race.steer = input.steer;
       if (me.lap > lapBefore && me.lap < track.laps) { sound.lap(); sound.say(who, 'yay'); }
+      // Underwater: a little burble of bubbles now and then.
+      if (track.theme === 'reef' && !race.done && (race.nextBubbles -= STEP) <= 0) { sound.bubbles(); race.nextBubbles = 5 + Math.random() * 6; }
       if (!race.done && race.countdown <= 0) race.time += STEP;
       if (!race.done && me.lap >= track.laps) {
         race.done = true;
@@ -172,7 +229,7 @@ function frame(now) {
       }
       // Tell the other player where we are, 20 times a second.
       if (race.remote && race.steps++ % 3 === 0) {
-        net.state({ x: +me.x.toFixed(1), y: +me.y.toFixed(1), a: +me.angle.toFixed(3), v: Math.round(me.speed),
+        net.state({ x: +me.x.toFixed(1), y: +me.y.toFixed(1), a: +me.angle.toFixed(3), m: +me.moveAngle.toFixed(3), sl: +(me.slip || 0).toFixed(2), v: Math.round(me.speed),
           lap: me.lap, st: input.steer, g: me.onGrass ? 1 : 0, done: race.done ? 1 : 0, time: +race.time.toFixed(2) });
       }
     }
@@ -187,7 +244,7 @@ function frame(now) {
       }
     }
     sound.updateKart(me.speed / DIFFICULTY.normal.maxSpeed, me.onGrass, race.throttle, race.steer);
-    $('#lap').textContent = `Lap ${Math.min(me.lap + 1, track.laps)}/${track.laps}`;
+    $('#lap').textContent = `Lap ${Math.min(me.lap + 1, race.track.laps)}/${race.track.laps}`;
     $('#time').textContent = fmt(race.time);
     renderer.draw(race);
     minimap.draw(race);
@@ -204,8 +261,9 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 // ---------- countdown (online races) ----------
 function tickCountdown() {
+  // Counted on the real clock (not physics steps), so a slow device still says GO on time.
   const before = Math.ceil(race.countdown);
-  race.countdown -= STEP;
+  race.countdown = Math.max(0, (race.goAt - performance.now()) / 1000);
   const after = Math.ceil(race.countdown);
   const el = $('#countdown');
   if (race.countdown <= 0) {
@@ -222,7 +280,7 @@ function tickCountdown() {
 // ---------- online ----------
 const net = createOnline({
   lobby(msg) {
-    lobby.code = msg.code; lobby.you = msg.you; lobby.players = msg.players;
+    lobby.code = msg.code; lobby.you = msg.you; lobby.players = msg.players; lobby.track = trackDef(msg.track).id;
     $('#online-msg').hidden = true;
     if (!race) showLobby();
     else renderLobby();
@@ -231,7 +289,7 @@ const net = createOnline({
     const rival = lobby.players[1 - msg.slot];
     if (!rival) return;
     sound.unlock();
-    rendererReady.then(() => startRace({ slot: msg.slot, rival }));
+    rendererReady.then(() => startRace({ slot: msg.slot, rival, track: msg.track }));
   },
   s(msg) { race?.remote?.push(msg); },
   left() {
@@ -252,7 +310,7 @@ const net = createOnline({
   },
 });
 
-const me = () => ({ character: settings.character, difficulty: settings.difficulty, name: characterById(settings.character).name });
+const me = () => ({ character: settings.character, difficulty: settings.difficulty, vehicle: settings.vehicle, name: characterById(settings.character).name });
 
 function onlineMessage(text) { const m = $('#online-msg'); m.textContent = text; m.hidden = false; }
 let toastTimer;
@@ -291,12 +349,18 @@ function renderLobby() {
       div.className = 'lobby-player';
       div.style.setProperty('--kart', c.color);
       const face = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : c.icon;
+      const v = VEHICLES.find((x) => x.id === p.vehicle) || VEHICLES[0];
       div.innerHTML = `<span class="icon">${face}</span><span>${c.name}${i === lobby.you ? ' (you)' : ''}</span>` +
-        `<small>${DIFFICULTY[p.difficulty]?.label || ''}${i === 0 ? ' · host' : ''}</small>`;
+        `<small>${v.icon} ${v.name} · ${DIFFICULTY[p.difficulty]?.label || ''}${i === 0 ? ' · host' : ''}</small>`;
     }
     box.appendChild(div);
   }
   const host = lobby.you === 0, full = lobby.players.length >= 2;
+  // The host picks the track; the guest sees the choice.
+  cardRow($('#lobby-tracks'), trackItems(), lobby.track, (id) => {
+    if (!host) return;
+    settings.track = id; save(); lobby.track = id; renderLobby(); sound.tap(); net.track(id);
+  }, { disabled: !host });
   $('#lobby-start').hidden = !(host && full);
   $('#lobby-wait').textContent = !full ? 'Tell your friend the code, then wait for them to join…'
     : host ? '' : `Waiting for ${characterById(lobby.players[0].character).name} to start…`;
@@ -308,7 +372,7 @@ function leaveOnline() {
 }
 
 $('#go-online').onclick = () => { sound.unlock(); $('#online-msg').hidden = true; showOnlineChoose(); };
-$('#create').onclick = () => { sound.unlock(); $('#online-msg').hidden = true; net.create(me()); };
+$('#create').onclick = () => { sound.unlock(); $('#online-msg').hidden = true; net.create(me(), settings.track); };
 function joinFromInput() {
   sound.unlock();
   const code = $('#code').value.toUpperCase().replace(/[^A-Z]/g, '');
