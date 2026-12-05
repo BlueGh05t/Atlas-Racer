@@ -106,6 +106,16 @@ export function createSound(settings) {
       yay:    [['m', 0.05, 1.0], ['ee', 0.14, 1.35], ['oo', 0.14, 1.15]],
       woohoo: [['m', 0.05, 1.0], ['ee', 0.1, 1.4], ['_', 0.04], ['ee', 0.08, 1.6], ['_', 0.04], ['ee', 0.16, 1.5, 1.2]],
     },
+    elf: {   // Mia: tiny, giggly and very excited about Christmas
+      hi:     [['ee', 0.06, 1.3], ['_', 0.03], ['ee', 0.06, 1.45], ['_', 0.05], ['m', 0.04, 1.2], ['eh', 0.1, 1.35], ['ee', 0.16, 1.6]],   // "hee-hee, merry!"
+      go:     [['w', 0.04, 1.1], ['ee', 0.1, 1.4], ['_', 0.03], ['ee', 0.18, 1.75]],
+      whee:   [['w', 0.05, 1.2], ['ee', 0.35, 1.7, 1.9]],
+      giggle: [['ee', 0.05, 1.6, 1.5], ['_', 0.035], ['ee', 0.05, 1.7, 1.6], ['_', 0.035], ['ee', 0.05, 1.8, 1.7], ['_', 0.035], ['ee', 0.1, 1.9, 1.7]],
+      oof:    [['oo', 0.12, 1.3, 1.0]],
+      uhoh:   [['ah', 0.1, 1.3], ['oh', 0.18, 1.0]],
+      yay:    [['eh', 0.06, 1.3], ['ee', 0.22, 1.75]],
+      woohoo: [['w', 0.05, 1.2], ['oo', 0.12, 1.4], ['w', 0.04, 1.5], ['oo', 0.28, 1.9], ['_', 0.04], ['ee', 0.06, 1.8], ['_', 0.03], ['ee', 0.1, 2.0]],
+    },
     human: {
       hi:     [['ah', 0.07, 1.0], ['ee', 0.18, 1.25]],
       go:     [['eh', 0.08, 1.0], ['ih', 0.06, 1.1], ['oh', 0.22, 1.3]],              // "let's go!"
@@ -145,9 +155,9 @@ export function createSound(settings) {
     const voiceOut = boosted('voice', loud), fxOut = boosted('fx', loud);
     const extra = EXTRAS[kind]?.[line];
     if (extra) extra(fxOut, voiceOut);
-    const seq = LINES[kind]?.[line];
+    const seq = (LINES[kind] || LINES.human)[line];
     if (!seq) return;
-    const base = ({ cat: 520, catgirl: 440, tree: 260 }[kind] || 330) * (character.voicePitch || 1);
+    const base = ({ cat: 520, catgirl: 440, tree: 260, elf: 400 }[kind] || 330) * (character.voicePitch || 1);
 
     const o = ctx.createOscillator(); o.type = 'sawtooth';
     const vib = ctx.createOscillator(); vib.frequency.value = 6;
@@ -278,6 +288,9 @@ export function createSound(settings) {
   const EXTRAS = {
     tree: { oof: (o) => (Math.random() < 0.5 ? sfx.boing(o) : sfx.honk(o)), whee: (o) => sfx.boing(o), woohoo: (o) => sfx.jingle(o), hi: (o) => sfx.jingle(o) },
     catgirl: { whee: (o, v) => sfx.purr(v), purr: (o, v) => sfx.purr(v), hi: (o, v) => sfx.purr(v) },
+    sparkle: { hi: (o) => sfx.sparkle(o), whee: (o) => sfx.sparkle(o), yay: (o) => sfx.sparkle(o), woohoo: (o) => sfx.sparkle(o) },   // Lucy: twirly chimes
+    jingle: { hi: (o) => sfx.sleigh(o), whee: (o) => sfx.sleigh(o), yay: (o) => sfx.sleigh(o), woohoo: (o) => { sfx.sleigh(o); sfx.jingle(o); } },   // Sandy: sleigh bells
+    elf: { hi: (o) => sfx.sleigh(o), giggle: (o) => sfx.sleigh(o), yay: (o) => sfx.jingle(o), woohoo: (o) => { sfx.sleigh(o); sfx.sparkle(o); } },     // Mia
   };
 
   const VEHICLE_SOUND = {
@@ -317,6 +330,16 @@ export function createSound(settings) {
       env.gain.setValueAtTime(1.4, t + len - 0.3); env.gain.exponentialRampToValueAtTime(0.0001, t + len);
       src.connect(f); f.connect(am); am.connect(env); env.connect(out);
       src.start(t, Math.random()); lfo.start(t); src.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+    },
+    // Lucy's twirl: a quick rising run of bright chimes
+    sparkle: (out = bus.fx) => [1319, 1568, 1976, 2637, 3136, 3951].forEach((f, i) => { tone('triangle', f, 0.3, 0.1, i * 0.05, out); tone('sine', f * 2, 0.15, 0.03, i * 0.05, out); }),
+    // sleigh bells: a shake of jingly little hits
+    sleigh: (out = bus.fx) => {
+      for (let i = 0; i < 8; i++) {
+        const d = i * 0.065 + (i % 2) * 0.012;
+        hiss(0.09, i % 4 === 0 ? 0.7 : 0.45, 6800 + (i % 3) * 900, 4, d, out);
+        tone('triangle', 2600 + ((i * 5) % 7) * 180, 0.07, 0.05, d, out);
+      }
     },
     bubbles: () => { for (let i = 0; i < 4; i++) tone('sine', [500 + i * 180, 1400 + i * 300], 0.09, 0.18, i * 0.07); },
   };
@@ -366,9 +389,38 @@ export function createSound(settings) {
     hiss(0.04, inBar % 2 ? 0.025 : 0.04, 6000, 1, d, m, 'highpass');             // shaker
   }
 
+  // "Christmas Wonderland": a jolly original tune on bells and celesta, with sleigh bells.
+  const snowMelody = [
+    76, 0, 76, 79, 77, 76, 74, 0, 72, 74, 76, 79, 77, 0, 0, 0,
+    74, 0, 74, 77, 76, 74, 72, 0, 71, 72, 74, 76, 72, 0, 0, 0,
+    81, 0, 79, 77, 76, 0, 77, 79, 81, 0, 79, 77, 76, 0, 0, 0,
+    77, 0, 76, 74, 72, 0, 74, 76, 77, 76, 74, 71, 72, 0, 0, 0,
+  ];
+  const snowChords = [[48], [43], [50, 'm'], [43], [53], [48], [55], [48]];
+  function snowStep(i, d) {
+    const bar = Math.floor(i / 8) % 8, inBar = i % 8;
+    const [root, kind] = snowChords[bar];
+    const third = kind === 'm' ? 3 : 4;
+    const m = bus.music;
+    if (snowMelody[i]) {
+      tone('sine', N(snowMelody[i] + 12), STEP * 1.6, 0.06, d, m);          // celesta / bells
+      tone('triangle', N(snowMelody[i]), STEP * 0.9, 0.08, d, m);
+      tone('sine', N(snowMelody[i] + 24), STEP * 0.5, 0.015, d, m);         // shimmer
+    }
+    if (inBar % 2 === 0) {                                                  // oom-pah bass and chords
+      const bass = inBar % 4 === 0 ? root : root + 7;
+      tone('triangle', N(bass - 12 + (bass > 50 ? -12 : 0)), STEP * 1.4, 0.24, d, m);
+    } else {
+      for (const n of [0, third, 7]) tone('sine', N(root + 12 + n), STEP * 0.7, 0.03, d, m);
+    }
+    hiss(0.07, inBar % 2 ? 0.05 : 0.09, 7200, 3, d, m);                     // sleigh bells on every beat
+    if (inBar % 4 === 0) tone('sine', [140, 50], 0.14, 0.35, d, m);         // soft kick
+  }
+
   const SONGS = {
     sunny: { bpm: 128, length: 64, step: (i, d) => sunnyStep(i, d) },
     reef: { bpm: 96, length: 64, step: reefStep },
+    snow: { bpm: 136, length: 64, step: snowStep },
   };
 
   function sunnyStep(i, d) {

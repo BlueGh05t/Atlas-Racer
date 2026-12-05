@@ -59,6 +59,36 @@ export const CHARACTERS = [
       portrait: { pos: [104, 66, 18], look: [-4, 47, -4] },
     },
   },
+  {
+    id: 'lucy', voicePitch: 1.14, name: 'Lucy', blurb: 'Fun girl who loves pretty, colorful dresses',
+    color: '#a259ff', trim: '#ff7ac8', icon: '👗', voice: 'sparkle', voiceGain: 1.9, drawing: 'art/lucy.jpg',
+    look: {
+      kind: 'human', skin: '#f6d3b3', hair: '#3b2417', hairStyle: 'sidePony', flower: '#ff6fc0',
+      outfit: '#9b4dff', accent: '#ff6fc0', dress: true, happyEyes: true,
+      sparkles: ['#fff2a8', '#ffd1f0', '#ffffff', '#ff8fd8'], necklace: '#ffffff', bracelets: ['#ff6fc0', '#ffffff'],
+      portrait: { pos: [100, 64, 30], look: [-6, 47, 0] },
+    },
+  },
+  {
+    id: 'sandy', voicePitch: 0.98, name: 'Sandy', blurb: 'Whimsical Christmas boy who loves elves',
+    color: '#2e9e4f', trim: '#d62828', icon: '🎅', voice: 'jingle', voiceGain: 1.9, drawing: 'art/sandy.jpg',
+    look: {
+      kind: 'human', skin: '#f1c7a5', hair: '#4a2c1a', hairStyle: 'curlyFringe',
+      outfit: '#2e9e4f', accent: '#ffffff', happyEyes: true, lashes: false,
+      hat: { color: '#d62828', band: 'fur', pom: '#ffffff' }, star: '#ffd23f', belt: '#3b2a1a',
+      portrait: { pos: [128, 84, 34], look: [-10, 60, 0] },
+    },
+  },
+  {
+    id: 'mia', voicePitch: 1.25, name: 'Mia', blurb: 'A real elf who is obsessed with Christmas',
+    color: '#e3262f', trim: '#2e9e4f', icon: '🧝', voice: 'elf', voiceGain: 1.9, drawing: 'art/mia.jpg',
+    look: {
+      kind: 'human', skin: '#f8dcc4', hair: '#f2c94c', hairStyle: 'braids', bow: '#e3262f',
+      outfit: '#2e9e4f', accent: '#ffffff', dress: true, hemBobbles: '#ffffff', happyEyes: true, elfEars: true,
+      hat: { color: '#2e9e4f', band: 'bobbles', pom: '#ffffff' },
+      portrait: { pos: [128, 84, 34], look: [-10, 60, 0] },
+    },
+  },
 ];
 
 export const characterById = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];

@@ -73,6 +73,8 @@ function renderMenu() {
     };
     charGrid.appendChild(b);
   }
+  const me = characterById(settings.character);
+  $('#char-blurb').innerHTML = `<b>${me.name}</b> · ${me.blurb}`;
   cardRow($('#vehicles'), VEHICLES.map((v) => ({ ...v, pic: vehiclePics[v.id] })), settings.vehicle, (id) => {
     settings.vehicle = id; save(); renderMenu(); sound.unlock(); sound.tap();
   });
@@ -240,8 +242,8 @@ function frame(now) {
       race.throttle = input.gas;
       race.steer = input.steer;
       if (me.lap > lapBefore && me.lap < track.laps) { sound.lap(); sound.say(who, 'yay'); }
-      // Harold giggles and Filomena purrs every now and then while driving along.
-      const chatter = { tree: 'giggle', catgirl: 'purr' }[who.voice];
+      // Harold and Mia giggle and Filomena purrs every now and then while driving along.
+      const chatter = { tree: 'giggle', catgirl: 'purr', elf: 'giggle' }[who.voice];
       if (chatter && !race.done && race.countdown <= 0 && fast > 0.3 && (race.nextChatter = (race.nextChatter ?? 4) - STEP) <= 0) {
         sound.say(who, chatter); race.nextChatter = 9 + Math.random() * 7;
       }

@@ -71,6 +71,39 @@ TRACKS.atlasSuper = {
   colors: { ...TRACKS.sunnyLoop.colors },
 };
 
+// Christmas Wonderland: traced from another of her maps the same way. Snow
+// everywhere, Christmas lights, her two Christmas trees with presents, the
+// snowy ridge across the middle and her snowballs (the little circles).
+const XMAS = { scale: 2.2, x: 375, y: 825 };
+const fromXmas = ([x, y]) => [Math.round((x - XMAS.x) * XMAS.scale), Math.round((y - XMAS.y) * XMAS.scale)];
+TRACKS.xmasWonderland = {
+  id: 'xmasWonderland',
+  name: 'Christmas Wonderland', icon: '🎄',
+  theme: 'snow',
+  width: 240,
+  shoulder: 90,
+  laps: 3,
+  cornerRadius: 240,
+  // Start at her "Finish" gate (bottom), right along the bottom, up the right
+  // side to the pointy top corner, back along the wavy top, and down the left.
+  points: [
+    [375, 825], [600, 786], [800, 782], [960, 810], [1040, 815], [1052, 500],
+    [1085, 135], [900, 112], [700, 124], [505, 122], [405, 148], [340, 182],
+    [250, 160], [150, 178], [68, 230], [58, 500], [52, 860], [200, 852],
+  ].map(fromXmas),
+  scenery: {
+    // [x, y, size] the two decorated trees, each with presents round it
+    bigTrees: [[235, 320, 2.1], [705, 315, 2.6]].map(([x, y, s]) => [...fromXmas([x, y]), s]),
+    presents: [[282, 352], [300, 330], [648, 380], [680, 395], [742, 335], [745, 385], [612, 372]].map(fromXmas),
+    snowballs: [[470, 275], [880, 270], [440, 405], [900, 450], [265, 622], [608, 648], [818, 625], [190, 690]].map(fromXmas),
+    ridge: [[190, 530], [230, 512], [300, 515], [400, 508], [500, 503], [600, 520], [700, 520], [800, 528], [890, 550]].map(fromXmas),
+  },
+  colors: {
+    sky: '#a9cdf0', ground: '#f3f8ff', shoulder: '#e2ecf7', road: '#5b5f73', dash: '#ffffff',
+    curbA: '#e3262f', curbB: '#ffffff', wallA: '#d62828', wallB: '#2e9e4f', wallTop: '#ffffff',
+  },
+};
+
 export const TRACK_LIST = Object.values(TRACKS);
 export const trackDef = (id) => TRACKS[id] || TRACKS.sunnyLoop;
 

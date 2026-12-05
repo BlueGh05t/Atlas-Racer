@@ -202,7 +202,41 @@ function buildHuman(L) {
   // body + arms reaching to the steering wheel
   g.add(mesh(new THREE.CylinderGeometry(7, 9, 18, 12), L.outfit, -8, 30, 0));
   if (L.dress) g.add(mesh(new THREE.CylinderGeometry(9, 15, 12, 16), L.outfit, -3, 19, 0));   // long dress over the lap
-  g.add(mesh(new THREE.TorusGeometry(6.5, 1.6, 6, 14), L.accent, -8, 38, 0).rotateX(Math.PI / 2)); // collar
+  if (L.necklace) {
+    // bead necklace (pearls), like the drawing
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.add(sphere(1.3, L.necklace, -8 + Math.cos(a) * 6.8, 38.5 - Math.max(0, Math.cos(a)) * 2.5, Math.sin(a) * 6.8)); }
+  } else g.add(mesh(new THREE.TorusGeometry(6.5, 1.6, 6, 14), L.accent, -8, 38, 0).rotateX(Math.PI / 2)); // collar
+  if (L.sparkles) {
+    // sparkly dots on the front of the dress
+    let seed = 5;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 30; i++) {
+      const onSkirt = L.dress && i % 2;
+      const y = onSkirt ? 14 + rnd() * 10 : 22 + rnd() * 14;
+      const r = (onSkirt ? 15 - ((y - 13) / 12) * 6 : 9 - ((y - 21) / 18) * 2) + 0.2;
+      const a = (rnd() - 0.5) * 3.4;
+      g.add(sphere(0.9, L.sparkles[i % L.sparkles.length], (onSkirt ? -3 : -8) + Math.cos(a) * r, y, Math.sin(a) * r, 1, 1, 1, 0.7));
+    }
+  }
+  if (L.hemBobbles) {
+    // a row of little pom-pom bobbles round the bottom of the skirt
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; g.add(sphere(1.7, L.hemBobbles, -3 + Math.cos(a) * 15.2, 13, Math.sin(a) * 15.2)); }
+  }
+  if (L.belt) {
+    g.add(mesh(new THREE.TorusGeometry(8.6, 1.4, 6, 16), L.belt, -8, 22.5, 0).rotateX(Math.PI / 2));
+    g.add(mesh(new THREE.BoxGeometry(1.4, 3.6, 4.4), '#ffd23f', 0.8, 22.5, 0, 0.3));
+  }
+  if (L.star) {
+    // the star on the chest from the drawing
+    const st = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 1.9 : 4.6;
+      i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const star = mesh(new THREE.ExtrudeGeometry(st, { depth: 1, bevelEnabled: false }), L.star, -0.6, 31, 0, 0.45);
+    star.rotation.y = Math.PI / 2;
+    g.add(star);
+  }
   if (L.buckle) g.add(mesh(new THREE.BoxGeometry(1.5, 3, 3), L.buckle, -1.5, 38, 0, 0.3));
   for (const s of [1, -1]) {
     const raised = L.wave && s === -1;                 // one arm up, holding something (like the drawing)
@@ -218,6 +252,14 @@ function buildHuman(L) {
       tri.rotation.x = raised ? Math.PI / 2 : 0;
       g.add(tri);
     } else g.add(sphere(2.8, L.skin, ...hand));
+    if (L.bracelets) {
+      // beaded bracelet round the wrist
+      const wrist = [hand[0] - 2.6, hand[1] + 1.2, hand[2] * 1.05];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.add(sphere(0.95, L.bracelets[i % L.bracelets.length], wrist[0] + Math.cos(a) * 0.8, wrist[1] + Math.sin(a) * 2.9, wrist[2] + Math.cos(a + 1) * 2.9));
+      }
+    }
   }
   // head
   g.add(sphere(12, L.skin, HX, HY, 0));
@@ -228,13 +270,18 @@ function buildHuman(L) {
       lid.rotation.set(0, Math.PI / 2, 0);
       lid.rotation.order = 'YXZ';
       g.add(lid);
-      for (const k of [-1, 0, 1]) g.add(limb([HX + 11.5, HY + 2.4, 4.8 * s + k * 1.8], [HX + 11.9, HY + 4.4, 4.8 * s + k * 2.6], 0.35, '#1a1022'));
+      if (L.lashes !== false) for (const k of [-1, 0, 1]) g.add(limb([HX + 11.5, HY + 2.4, 4.8 * s + k * 1.8], [HX + 11.9, HY + 4.4, 4.8 * s + k * 2.6], 0.35, '#1a1022'));
     } else {
       g.add(sphere(2.4, '#1a1022', HX + 10.6, HY + 0.5, 4.6 * s, 0.45, 1.25, 1));   // eyes
       g.add(sphere(0.8, '#ffffff', HX + 11.6, HY + 1.6, 4.0 * s));                  // sparkle
     }
     g.add(sphere(2.0, '#ff9db5', HX + 10.4, HY - 3.6, 7.2 * s, 0.3, 0.6, 1));     // blush
-    if (!L.catEars) g.add(sphere(2.2, L.skin, HX, HY - 1, 11.8 * s, 0.6, 1, 0.5)); // ears
+    if (L.elfEars) {
+      // pointy elf ears, sticking out and up
+      const ear = mesh(new THREE.ConeGeometry(2.6, 11, 6), L.skin, HX - 0.5, HY + 2, 13.5 * s);
+      ear.rotation.x = 1.05 * s;
+      g.add(ear);
+    } else if (!L.catEars) g.add(sphere(2.2, L.skin, HX, HY - 1, 11.8 * s, 0.6, 1, 0.5)); // ears
   }
   const smile = mesh(new THREE.TorusGeometry(2, 0.5, 6, 10, Math.PI), '#b3475f', HX + 11.6, HY - 4.2, 0);
   smile.rotation.set(0, Math.PI / 2, Math.PI);
@@ -273,6 +320,67 @@ function buildHuman(L) {
       g.add(sphere(3.4 - t * 1.2, i % 3 === 2 ? L.tailStripe : L.tail,
         -24 - t * 34, 22 + Math.sin(t * 2.6) * 22, 6 + Math.sin(t * 3.4) * 9));
     }
+  }
+
+  if (L.hairStyle === 'sidePony') {
+    // high ponytail on one side with a flower scrunchie, swooping out behind (Lucy)
+    const fx = HX - 7, fy = HY + 9, fz = 8.5;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      g.add(sphere(2.3, L.flower, fx + Math.cos(a) * 2.6, fy + Math.sin(a) * 2.6, fz + 1.2));
+    }
+    g.add(sphere(1.8, '#ffe14f', fx, fy, fz + 2.6));
+    for (let i = 0; i < 14; i++) {
+      const t = i / 13;
+      g.add(sphere(4.6 - t * 2.6, L.hair, fx - 3 - t * 24, fy - 2 - Math.sin(t * 2.2) * 20 + t * 4, fz + 2 + t * 9, 1, 1, 0.85));
+    }
+  } else if (L.hairStyle === 'curlyFringe') {
+    // little curls peeking out under a hat (Sandy)
+    for (let i = 0; i < 13; i++) {
+      const a = -1.5 + (i / 12) * 3;                                    // round the front, ear to ear
+      g.add(sphere(2.6, L.hair, HX + Math.cos(a) * 11.6, HY + 6.5 + Math.cos(a * 3) * 0.6, Math.sin(a) * 12.2));
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI / 2 + (i / 8) * Math.PI;                         // and round the back
+      g.add(sphere(3.4, L.hair, HX + Math.cos(a) * 11.4, HY + 2, Math.sin(a) * 11.4));
+    }
+  } else if (L.hairStyle === 'braids') {
+    // two long criss-cross braids down the front, with bows at the ends (Mia)
+    for (const s of [1, -1]) {
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        g.add(sphere(2.9 - t * 0.6, L.hair, HX + 1 + t * 7, HY - 6 - t * 22, s * (11 + t * 1.5) + (i % 2 ? 0.9 : -0.9) * s, 1, 1.15, 1));
+      }
+      const bx = HX + 8.3, by = HY - 29.5, bz = s * 12.5;
+      for (const d of [1, -1]) {
+        const loop = mesh(new THREE.ConeGeometry(2.4, 5, 4), L.bow, bx, by, bz + d * 2.6);
+        loop.rotation.x = (Math.PI / 2) * d;
+        g.add(loop);
+      }
+      g.add(sphere(1.4, L.bow, bx, by, bz));
+    }
+  }
+  if (L.hat) {
+    // floppy elf hat: a band round the head, a tall cone bending over backwards, a pom-pom
+    const H = L.hat;
+    if (H.band === 'bobbles') {
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.add(sphere(2.4, H.pom, HX + Math.cos(a) * 12.4, HY + 7.5, Math.sin(a) * 12.4)); }
+    } else {
+      g.add(mesh(new THREE.TorusGeometry(12, 2.6, 8, 20), H.pom, HX, HY + 7.5, 0).rotateX(Math.PI / 2));
+    }
+    g.add(mesh(new THREE.CylinderGeometry(10.5, 12.6, 6, 18), H.color, HX, HY + 11, 0));
+    const path = [[HX, HY + 13], [HX - 1, HY + 21], [HX - 5, HY + 28], [HX - 12, HY + 31], [HX - 19, HY + 28], [HX - 23, HY + 21]];
+    const radii = [10.3, 8.2, 6, 4.2, 2.9, 1.9];
+    for (let i = 0; i < path.length - 1; i++) {
+      const [x1, y1] = path[i], [x2, y2] = path[i + 1];
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const seg = mesh(new THREE.CylinderGeometry(radii[i + 1], radii[i], len + 1, 14), H.color);
+      seg.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x2 - x1, y2 - y1, 0).normalize());
+      g.add(seg);
+      g.add(sphere(radii[i + 1], H.color, x2, y2, 0));
+    }
+    g.add(sphere(4.2, H.pom, HX - 24, HY + 17.5, 0));
   }
 
   if (L.hairStyle === 'ponytail') {
@@ -356,7 +464,7 @@ function buildHuman(L) {
     crown.position.set(HX - 1, HY + 12.5, 0); crown.rotation.z = -0.2;
     g.add(crown);
   }
-  g.userData.head = [HX, HY, 20];
+  g.userData.head = L.hat ? [HX - 4, HY + 8, 28] : [HX, HY, 20];
   return g;
 }
 

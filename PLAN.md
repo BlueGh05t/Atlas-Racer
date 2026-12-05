@@ -73,6 +73,22 @@ Built in small, playable steps. Each session should end with a playable, committ
       in for the countdown. Solo: tap anywhere to skip to 3-2-1. Online: no skip, both devices
       start the clock when the start message arrives, so GO stays together. Harold and
       Filomena are louder (`voiceGain` on a character boosts its voice and its noises).
+- [x] **Step 2e — More from our artist: Lucy, Sandy, Mia + Christmas Wonderland.**
+      New `look` options in `buildHuman` (figures.js): `hairStyle` sidePony / curlyFringe /
+      braids, `hat: {color, band: 'fur'|'bobbles', pom}` (floppy elf hat), `elfEars`, `necklace`,
+      `bracelets`, `sparkles`, `hemBobbles`, `belt`, `star`, `lashes: false`. **Lucy** (fun,
+      loves pretty colorful dresses): purple sparkly dress, pearls, flower ponytail; voice
+      `sparkle` (twirly chimes). **Sandy** (whimsical Christmas boy who loves elves): red elf
+      hat, curls, green tunic with a gold star; voice `jingle` (sleigh bells). **Mia** (a real
+      elf obsessed with Christmas): green bobble-trim hat, elf ears, blonde braids with red
+      bows; voice `elf` (tiny giggles + bells, giggles while driving). Voices fall back to the
+      `human` lines when a kind has none. Menu: all 12 racers in one row; the selected racer's
+      blurb shows once underneath. **Christmas Wonderland** (`xmasWonderland`, theme `snow`)
+      traced from her map: start at her "Finish" gate, `scenery` = her two decorated trees with
+      presents, her snowballs (some are snowmen), the snowy ridge across the middle. 3D:
+      `buildSnow()` in render3d.js — snow, candy-cane curbs, red/green walls, twinkly lights
+      (one InstancedMesh, recoloured in turns), snowy pines, falling snow (Points). Own music
+      `snow` (bells, oom-pah bass, sleigh bells). Test keeps her scenery off the road.
 - [ ] **Step 3 — Real race:** positions (1st/2nd), positions (1st/2nd), finish screen with both results,
       catch-up boost for whoever is behind.
 - [ ] Later ideas: items, drift + boost pads, more tracks, AI racers,

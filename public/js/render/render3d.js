@@ -154,6 +154,11 @@ export function createRenderer(canvas) {
       hemi.color.set('#bff3ff'); hemi.groundColor.set('#3a6f7a'); hemi.intensity = 2.0;
       sun.color.set('#d8fbff'); sun.intensity = 1.5;
       buildReef(track, w);
+    } else if (track.theme === 'snow') {
+      scene.fog = new THREE.Fog(scene.background, 1300, 3300);
+      hemi.color.set('#ffffff'); hemi.groundColor.set('#9fb4d6'); hemi.intensity = 1.7;
+      sun.color.set('#fff6ea'); sun.intensity = 1.5;
+      buildSnow(track, w);
     } else {
       scene.fog = new THREE.Fog(scene.background, 1400, 3400);
       hemi.color.set('#ffffff'); hemi.groundColor.set('#5a8a4a'); hemi.intensity = 1.9;
@@ -217,6 +222,213 @@ export function createRenderer(canvas) {
       cloud.position.set(mx + Math.cos(a) * r, 700 + rand() * 300, mz + Math.sin(a) * r);
       w.add(cloud);
     }
+  }
+
+  // ---------- Christmas Wonderland: snow, lights, trees and presents ----------
+  function buildSnow(track, w) {
+    const rand = seeded(23);
+    const extra = track.scenery || {};
+    const hw = track.halfWidth, sh = track.shoulder, c = track.center;
+    const bulbs = [];                      // [x, y, z, colorIndex] for every twinkly light
+    const BULB = ['#ff3b3b', '#36d96b', '#ffd23f', '#3fa0ff', '#ff6fd0', '#ffffff'];
+    w.add(startArch(track, { post: '#e3262f', banner: '#ffffff', text: '★ FINISH ★', fg: '#d62828' }));
+    // lights along the bottom of the finish banner
+    const p0 = c[0];
+    for (let k = -8; k <= 8; k++) {
+      const d = (k / 8) * (hw + 30);
+      bulbs.push([p0.x - p0.ty * d, 101, p0.y + p0.tx * d, (k + 8) % BULB.length]);
+    }
+    // a string of lights along the top of both walls
+    for (const side of [-1, 1]) {
+      const off = side * (hw + sh + 4);
+      for (let i = 0; i < c.length; i += 2) bulbs.push([c[i].x - c[i].ty * off, 25, c[i].y + c[i].tx * off, (i / 2) % BULB.length]);
+    }
+
+    // Is (x, z) well clear of the road?
+    const clearOf = (x, z, r) => { for (let j = 0; j < c.length; j += 2) if ((c[j].x - x) ** 2 + (c[j].y - z) ** 2 < r * r) return false; return true; };
+    const near = (list, x, z, r) => (list || []).some(([a, b]) => Math.hypot(a - x, b - z) < r);
+    const busy = (x, z) => near(extra.bigTrees, x, z, 260) || near(extra.presents, x, z, 120) || near(extra.snowballs, x, z, 140) || near(extra.ridge, x, z, 150);
+
+    // Snowy pine trees: dark green tiers with white snow on top, some with lights.
+    const trees = spotsBeside(track, 150, rand, 70, 700).filter(([x, z]) => !busy(x, z)).map(([x, z]) => [x, z, 0.7 + rand() * 0.8]);
+    for (let k = 0; k < 40; k++) {                                  // a few inside the loop too
+      const [mx, mz] = middle(track);
+      const x = mx + (rand() - 0.5) * 1900, z = mz + (rand() - 0.5) * 1300;
+      if (clearOf(x, z, hw + sh + 90) && !busy(x, z)) trees.push([x, z, 0.6 + rand() * 0.6]);
+    }
+    const tiers = [[0, 34, 62, 52, '#1f6b3a'], [1, 25, 48, 86, '#24804a'], [2, 15, 34, 114, '#2b8f52']];
+    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(5, 7, 30, 6), mat('#6b4423'), trees.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
+    trees.forEach(([x, z, s], k) => { m4.compose(v.set(x, 15 * s, z), q, sc.set(s, s, s)); trunk.setMatrixAt(k, m4); });
+    w.add(trunk);
+    for (const [, r, h, y, color] of tiers) {
+      const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(r, h, 8), mat(color), trees.length);
+      const snow = new THREE.InstancedMesh(new THREE.ConeGeometry(r * 0.55, h * 0.4, 8), mat('#ffffff'), trees.length);
+      trees.forEach(([x, z, s], k) => {
+        m4.compose(v.set(x, y * s, z), q, sc.set(s, s, s)); leaf.setMatrixAt(k, m4);
+        m4.compose(v.set(x, (y + h * 0.31) * s, z), q, sc.set(s, s, s)); snow.setMatrixAt(k, m4);
+      });
+      w.add(leaf, snow);
+    }
+    trees.forEach(([x, z, s], k) => {
+      if (k % 2) return;                                             // every other tree has lights
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4 + k, hgt = 40 + (j / 9) * 70, r = (34 - (j / 9) * 22) * 0.95;
+        bulbs.push([x + Math.cos(a) * r * s, hgt * s, z + Math.sin(a) * r * s, (j + k) % BULB.length]);
+      }
+    });
+
+    // Her two big decorated trees, with presents piled round them.
+    for (const [x, z, s] of extra.bigTrees || []) w.add(bigXmasTree(x, z, s, bulbs, rand));
+    const giftColors = [['#e3262f', '#ffd23f'], ['#2e9e4f', '#ffffff'], ['#3fa0ff', '#ff6fd0'], ['#ffd23f', '#e3262f'], ['#9b4dff', '#ffffff'], ['#ffffff', '#e3262f']];
+    (extra.presents || []).forEach(([x, z], k) => w.add(present(x, z, 26 + rand() * 18, ...giftColors[k % giftColors.length], rand() * 3)));
+    for (const [x, z] of extra.bigTrees || []) {                    // and a few more tucked under the branches
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.7 + 0.5, r = 95 + rand() * 30;
+        w.add(present(x + Math.cos(a) * r, z + Math.sin(a) * r, 22 + rand() * 14, ...giftColors[(k + 2) % giftColors.length], rand() * 3));
+      }
+    }
+
+    // Her snowballs: some big snowballs, some became snowmen.
+    (extra.snowballs || []).forEach(([x, z], k) => w.add(k % 3 === 1 ? snowman(x, z) : snowball(x, z, 26 + rand() * 12)));
+    for (const [x, z] of spotsBeside(track, 30, rand, 40, 500).filter(([x, z]) => !busy(x, z))) w.add(snowball(x, z, 14 + rand() * 18));
+
+    // Her wavy line across the middle: a long snowy ridge.
+    const ridge = extra.ridge || [];
+    for (let i = 0; i < ridge.length - 1; i++) {
+      const [ax, az] = ridge[i], [bx, bz] = ridge[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 55);
+      for (let k = 0; k < n; k++) {
+        const t = k / n, m = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), mat(k % 2 ? '#ffffff' : '#f2f7fd'));
+        m.position.set(ax + (bx - ax) * t, -6, az + (bz - az) * t);
+        m.scale.set(1, 0.42 + Math.sin(i * 1.3 + k) * 0.08, 0.8);
+        w.add(m);
+      }
+    }
+
+    // Snowy hills and mountains far away.
+    const [mx, mz] = middle(track);
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2, r = 3200 + rand() * 600;
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(500 + rand() * 400, 16, 10), mat(k % 2 ? '#f4f8ff' : '#e3ecf8'));
+      hill.position.set(mx + Math.cos(a) * r, -250, mz + Math.sin(a) * r);
+      hill.scale.y = 0.6;
+      w.add(hill);
+    }
+
+    // All the lights in one go; they twinkle by swapping bright/dim in turns.
+    const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(4.4, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs.length);
+    const col = new THREE.Color();
+    bulbs.forEach(([x, y, z], k) => { m4.compose(v.set(x, y, z), q, sc.set(1, 1.3, 1)); bulbMesh.setMatrixAt(k, m4); });
+    let phase = -1;
+    const paint = (ph) => {
+      bulbs.forEach(([, , , ci], k) => { col.set(BULB[ci]); if ((k + ph) % 3 === 0) col.multiplyScalar(0.35); bulbMesh.setColorAt(k, col); });
+      bulbMesh.instanceColor.needsUpdate = true;
+    };
+    w.add(bulbMesh);
+
+    // Falling snow all over the track.
+    const flakes = 2200, pos = new Float32Array(flakes * 3), speed = new Float32Array(flakes);
+    for (let k = 0; k < flakes; k++) {
+      pos[k * 3] = mx + (rand() - 0.5) * 3600; pos[k * 3 + 1] = rand() * 700; pos[k * 3 + 2] = mz + (rand() - 0.5) * 2800;
+      speed[k] = 30 + rand() * 40;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+    const dx = dot.getContext('2d'); const grd = dx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.6, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    dx.fillStyle = grd; dx.fillRect(0, 0, 32, 32);
+    const snowTex = new THREE.CanvasTexture(dot);
+    const snowPts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 11, map: snowTex, transparent: true, depthWrite: false, color: '#ffffff' }));
+    snowPts.frustumCulled = false;
+    w.add(snowPts);
+
+    w.userData.update = (t, dt) => {
+      const ph = Math.floor(t / 0.55) % 3;
+      if (ph !== phase) { phase = ph; paint(ph); }
+      for (const ch of w.children) ch.userData.update?.(t, dt);
+      for (let k = 0; k < flakes; k++) {
+        let y = pos[k * 3 + 1] - speed[k] * dt;
+        if (y < 0) y += 700;
+        pos[k * 3 + 1] = y;
+        pos[k * 3] += Math.sin(t * 0.8 + k) * 12 * dt;
+      }
+      geo.attributes.position.needsUpdate = true;
+    };
+  }
+
+  function bigXmasTree(x, z, s, bulbs, rand) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(7, 9, 30, 8), mat('#6b4423')).translateY(15));
+    const tiers = [[38, 60, 50, '#1f7a3e'], [30, 52, 84, '#238a46'], [21, 44, 114, '#2a9a50']];
+    for (const [r, h, y, color] of tiers) {
+      g.add(new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat(color)).translateY(y));
+      g.add(new THREE.Mesh(new THREE.ConeGeometry(r * 0.5, h * 0.36, 10), mat('#ffffff')).translateY(y + h * 0.33));
+    }
+    // red and gold ornaments
+    for (let j = 0; j < 14; j++) {
+      const a = j * 2.1, hgt = 34 + (j / 14) * 90, r = 36 - (j / 14) * 25;
+      const o = new THREE.Mesh(new THREE.SphereGeometry(3.6, 10, 8), mat(j % 2 ? '#e3262f' : '#ffd23f', 0.15));
+      o.position.set(Math.cos(a) * r, hgt, Math.sin(a) * r);
+      g.add(o);
+    }
+    // gold star on top
+    const st = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 5 : 12;
+      i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: 3, bevelEnabled: false }), mat('#ffd23f', 0.8));
+    star.position.set(0, 150, -1.5);
+    g.add(star);
+    g.userData.update = (t) => { star.rotation.y = t * 0.8; };
+    g.position.set(x, 0, z);
+    g.scale.setScalar(s);
+    // its lights (in world space, so they join the shared twinkly lights)
+    for (let j = 0; j < 22; j++) {
+      const a = j * 1.15 + rand(), hgt = 30 + (j / 22) * 100, r = (38 - (j / 22) * 27) * 1.02;
+      bulbs.push([x + Math.cos(a) * r * s, hgt * s, z + Math.sin(a) * r * s, j % 6]);
+    }
+    return g;
+  }
+
+  function present(x, z, size, box, ribbon, turn) {
+    const g = new THREE.Group();
+    const h = size * 0.8;
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(size, h, size), mat(box)).translateY(h / 2));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(size + 0.6, h + 0.6, size * 0.18), mat(ribbon)).translateY(h / 2));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(size * 0.18, h + 0.6, size + 0.6), mat(ribbon)).translateY(h / 2));
+    for (const d of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(size * 0.16, size * 0.05, 6, 12), mat(ribbon));
+      loop.position.set(d * size * 0.14, h + size * 0.12, 0);
+      loop.rotation.z = d * 0.6;
+      g.add(loop);
+    }
+    g.position.set(x, 0, z);
+    g.rotation.y = turn;
+    return g;
+  }
+
+  function snowball(x, z, r) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat('#ffffff'));
+    m.position.set(x, r * 0.6, z);
+    return m;
+  }
+
+  function snowman(x, z) {
+    const g = new THREE.Group();
+    for (const [r, y] of [[30, 26], [22, 70], [15, 102]]) g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat('#ffffff')).translateY(y));
+    for (const s of [-1, 1]) g.add(new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 6), mat('#1a1a1a')).translateY(106).translateX(13).translateZ(s * 5));
+    for (const y of [64, 76, 88]) g.add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), mat('#1a1a1a')).translateY(y).translateX(21));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(2.6, 14, 8), mat('#ff8a1f'));
+    nose.position.set(20, 101, 0); nose.rotation.z = -Math.PI / 2;
+    g.add(nose);
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(15, 3.4, 8, 18), mat('#e3262f')).rotateX(Math.PI / 2).translateZ(-88));   // scarf
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 16, 14), mat('#22222c')).translateY(122));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 2, 16), mat('#22222c')).translateY(114));
+    g.position.set(x, 0, z);
+    g.rotation.y = (x * 7 + z * 3) % 6;
+    return g;
   }
 
   // A lake from a list of [x, y] edge points: sandy rim, blue water, little waves.

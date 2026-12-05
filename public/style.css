@@ -63,19 +63,21 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 h1 { font-size: 44px; margin: 8px 0 4px; letter-spacing: 1px; text-shadow: 0 3px 0 #ff4fa3; }
 h2 { font-size: 18px; margin: 18px 0 8px; opacity: 0.85; text-transform: uppercase; letter-spacing: 2px; }
 
-#characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+#characters { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+#char-blurb { margin: 8px 0 0; font-size: 16px; min-height: 1.3em; }
+#char-blurb b { color: #ffe14f; }
 .char {
   background: rgba(255,255,255,0.08); border: 3px solid transparent; border-radius: 18px;
-  padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 2px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   touch-action: pan-y;
 }
 .char .icon {
-  font-size: 34px; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 32px; width: 100%; max-width: 68px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
   background: var(--kart); box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2); overflow: hidden;
 }
 .char .icon img { width: 100%; height: 100%; object-fit: cover; }
-.char .name { font-weight: 800; font-size: 17px; }
-.char .blurb { font-size: 11px; opacity: 0.7; line-height: 1.2; }
+.char .name { font-weight: 800; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.char .blurb { display: none; }   /* the selected racer's blurb shows once, under the row */
 .char.selected { border-color: #ffe14f; background: rgba(255,225,79,0.18); }
 
 .segmented { display: inline-flex; background: rgba(255,255,255,0.08); border-radius: 999px; padding: 4px; }
@@ -109,13 +111,12 @@ button.big {
 @media (max-height: 500px) {
   h1 { font-size: 30px; margin: 0; }
   h2 { font-size: 13px; margin: 8px 0 6px; }
-  #characters { grid-template-columns: repeat(9, 1fr); gap: 5px; }
-  .char .name { font-size: 13px; }
-  .char { padding: 6px 2px; }
-  .char .icon { width: 50px; height: 50px; font-size: 26px; }
+  #characters { gap: 4px; }
+  .char { padding: 5px 1px; border-radius: 14px; }
+  .char .icon { max-width: 46px; font-size: 24px; }
+  #char-blurb { font-size: 12px; margin: 2px 0 0; min-height: 0; }
   #minimap { width: 110px; height: 110px; }
-  .char .name { font-size: 14px; }
-  .char .blurb { display: none; }
+  .char .name { font-size: 11px; letter-spacing: -0.2px; }
   .segmented button { padding: 7px 12px; font-size: 15px; }
   .toggle { margin: 8px 0; font-size: 16px; }
   button.big { padding: 10px 32px; font-size: 22px; margin: 4px auto; }
@@ -182,16 +183,16 @@ button.big.alt { background: #5c6bff; color: #fff; box-shadow: 0 5px 0 #3640b0; 
 .card:disabled.selected { opacity: 1; }
 #lobby-tracks { margin: 4px 0 10px; }
 @media (max-height: 500px) {
-  .card { width: 92px; padding: 4px 2px 6px; }
-  .card .pic { width: 76px; height: 48px; font-size: 28px; }
-  .card .name { font-size: 14px; }
+  .card { width: 80px; padding: 4px 2px 6px; }
+  .card .pic { width: 68px; height: 40px; font-size: 24px; }
+  .card .name { font-size: 12px; line-height: 1.15; }
   .card .blurb { display: none; }
   #lobby-tracks .card .pic { height: 40px; }
 }
 @media (max-height: 500px) {
   .pickers { gap: 4px 18px; flex-wrap: nowrap; }
   .pickers .segmented { flex-direction: column; border-radius: 18px; }
-  .pickers .segmented button { padding: 6px 14px; text-align: left; }
+  .pickers .segmented button { padding: 3px 12px; text-align: left; }
 }
 .row .toggle { flex-basis: 100%; }
 @media (max-height: 500px) {

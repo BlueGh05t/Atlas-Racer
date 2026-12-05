@@ -148,3 +148,11 @@ test("Atlas' super track: the lake and bush stay off the road", () => {
   }
   for (const [x, y] of bushes) assert.ok(Math.abs(locate(t, x, y).offset) > clear + 60, 'bush too close');
 });
+
+test('Christmas Wonderland: her trees, presents, snowballs and snowy ridge stay off the road', () => {
+  const def = TRACK_LIST.find((d) => d.id === 'xmasWonderland');
+  const t = buildTrack(def), clear = t.halfWidth + t.shoulder + 60;
+  const { bigTrees, presents, snowballs, ridge } = def.scenery;
+  for (const [x, y, s] of bigTrees) assert.ok(Math.abs(locate(t, x, y).offset) > clear + 30 * s, `tree too close at ${x},${y}`);
+  for (const [x, y] of [...presents, ...snowballs, ...ridge]) assert.ok(Math.abs(locate(t, x, y).offset) > clear, `too close at ${x},${y}`);
+});
